@@ -1,0 +1,42 @@
+/* SynOps Health design tokens - shared by every app on the platform.
+   Load with: <link rel="stylesheet" href="<portal>/shared/synops-theme.css"> */
+:root{
+  --sx-p1:#A100FF;   /* brand / highlight */
+  --sx-p2:#7500C0;   /* primary actions */
+  --sx-p3:#460073;   /* dark / navigation */
+  --sx-p4:#8A00E6;
+  --sx-p5:#BE82FF;
+  --sx-p6:#DCAFFF;
+  --sx-tint:#F7F2FC;
+  --sx-band:#EFE3FB;
+  --sx-bg:#FAF8FC;
+  --sx-ink:#1A1A1A;
+  --sx-grey:#6E6E6E;
+  --sx-line:#E6E0EE;
+  --sx-ok:#1E9E5A;   --sx-okbg:#E6F6EE;
+  --sx-warn:#D97706; --sx-warnbg:#FEF3E2;
+  --sx-err:#DC2626;  --sx-errbg:#FDECEC;
+  --sx-wip:#B455AA;  --sx-wipbg:#F8EAF6;
+  --sx-radius:12px;
+  --sx-radius-lg:16px;
+  --sx-shadow:0 10px 28px rgba(70,0,115,.12);
+  --sx-font:Graphik,"Segoe UI",Arial,sans-serif;
+  --sx-bar-h:56px;
+}
+
+/* Base components (opt-in, prefixed so they never clash with app CSS) */
+.sx-btn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--sx-line);background:#fff;color:var(--sx-ink);
+  border-radius:999px;padding:9px 16px;font:500 13.5px var(--sx-font);cursor:pointer;transition:.15s}
+.sx-btn:hover{border-color:var(--sx-p5)}
+.sx-btn.primary{background:var(--sx-p2);border-color:var(--sx-p2);color:#fff}
+.sx-btn.primary:hover{background:var(--sx-p3)}
+.sx-btn.ghost{background:transparent}
+.sx-card{background:#fff;border:1px solid var(--sx-line);border-radius:var(--sx-radius-lg);padding:18px}
+.sx-panel{background:var(--sx-tint);border-radius:var(--sx-radius);padding:14px 16px}
+.sx-badge{display:inline-block;font:600 11px var(--sx-font);padding:4px 10px;border-radius:999px}
+.sx-badge.ok{color:var(--sx-ok);background:var(--sx-okbg)}
+.sx-badge.wip{color:var(--sx-wip);background:var(--sx-wipbg)}
+.sx-badge.brand{color:var(--sx-p3);background:var(--sx-band)}
+.sx-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--sx-line);background:#fff;border-radius:999px;
+  padding:7px 13px;font:13px var(--sx-font);cursor:pointer}
+.sx-chip.on{background:var(--sx-p2);border-color:var(--sx-p2);color:#fff}

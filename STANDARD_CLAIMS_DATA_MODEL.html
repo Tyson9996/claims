@@ -1,0 +1,1295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Healthcare Claims — Standard Data Model</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --navy:#0f172a;--primary:#1e40af;--active:#1d4ed8;--active-bg:#eff6ff;
+  --req:#15803d;--opt:#6b7280;--pk:#7c3aed;--fk:#0369a1;
+  --cms:#b45309;--ub:#0f766e;--both:#374151;
+  --bg:#f8fafc;--white:#fff;--border:#e2e8f0;
+  --shadow:0 1px 4px rgba(0,0,0,0.08);
+}
+html{scroll-behavior:smooth}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:#1e293b;font-size:14px;line-height:1.5}
+
+/* NAV */
+#top-nav{position:sticky;top:0;z-index:100;background:var(--navy);padding:0 20px;display:flex;align-items:center;gap:16px;height:48px;box-shadow:0 2px 8px rgba(0,0,0,0.3)}
+#nav-logo{color:#fff;font-weight:700;font-size:13px;white-space:nowrap;letter-spacing:0.3px;flex-shrink:0}
+#nav-logo span{color:#93c5fd}
+#nav-pills{display:flex;gap:4px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:4px 0}
+#nav-pills::-webkit-scrollbar{display:none}
+.nav-pill{background:rgba(255,255,255,0.08);color:#cbd5e1;border:none;border-radius:4px;padding:3px 8px;font-size:11px;cursor:pointer;white-space:nowrap;transition:background .15s,color .15s;font-family:inherit}
+.nav-pill:hover{background:rgba(255,255,255,0.18);color:#fff}
+.nav-pill.active{background:#1d4ed8;color:#fff}
+#search-wrap{position:relative;margin-left:auto;flex-shrink:0}
+#global-search{background:rgba(255,255,255,0.10);border:1px solid rgba(255,255,255,0.18);border-radius:6px;color:#fff;font-family:inherit;font-size:12px;padding:5px 10px 5px 30px;width:200px;outline:none;transition:background .15s,width .2s}
+#global-search::placeholder{color:#94a3b8}
+#global-search:focus{background:rgba(255,255,255,0.18);border-color:rgba(255,255,255,0.4);width:260px}
+#search-icon{position:absolute;left:9px;top:50%;transform:translateY(-50%);color:#94a3b8;pointer-events:none;font-size:12px}
+#search-results{display:none;position:absolute;right:0;top:calc(100% + 6px);width:380px;background:#1e293b;border:1px solid #334155;border-radius:8px;box-shadow:0 8px 32px rgba(0,0,0,0.4);z-index:200;max-height:400px;overflow-y:auto}
+#search-results.open{display:block}
+.sr-group{padding:8px 12px 4px;font-size:10px;font-weight:700;color:#64748b;letter-spacing:1px;text-transform:uppercase;border-top:1px solid #334155}
+.sr-group:first-child{border-top:none}
+.sr-item{padding:8px 12px;cursor:pointer;display:flex;align-items:flex-start;gap:10px;transition:background .1s}
+.sr-item:hover{background:#334155}
+.sr-item-entity{font-size:10px;font-weight:700;color:#60a5fa;white-space:nowrap;margin-top:1px;min-width:90px}
+.sr-item-name{font-size:12px;font-weight:600;color:#e2e8f0;font-family:monospace}
+.sr-item-desc{font-size:11px;color:#94a3b8;margin-top:1px;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+.sr-item .poc-tag{font-size:9px;padding:0 4px;flex-shrink:0}
+.sr-none{padding:16px;text-align:center;color:#64748b;font-size:12px}
+.sr-highlight{color:#fbbf24;font-weight:700}
+
+/* HERO */
+#hero{background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 60%,#1e40af 100%);padding:14px 32px 14px;color:#fff;display:flex;align-items:center;gap:32px;flex-wrap:wrap}
+#hero h1{font-size:17px;font-weight:700;letter-spacing:-0.2px;margin-bottom:0;white-space:nowrap}
+#hero h1 span{color:#93c5fd}
+#hero p{color:#94a3b8;font-size:12px;margin-bottom:0;white-space:nowrap}
+.stat-chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.15);border-radius:4px;padding:3px 10px;font-size:11px;font-weight:600;color:#e2e8f0}
+.chip span{color:#93c5fd}
+
+/* ERD SECTION */
+#erd-section{margin:20px 24px;background:var(--white);border-radius:8px;border:1px solid var(--border);box-shadow:var(--shadow);overflow:hidden}
+#erd-toggle{width:100%;background:none;border:none;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-family:inherit;font-size:13px;font-weight:600;color:#1e293b;border-bottom:1px solid transparent}
+#erd-toggle:hover{background:#f8fafc}
+#erd-toggle.open{border-bottom-color:var(--border)}
+#erd-toggle .arrow{font-size:10px;transition:transform .2s;color:#64748b}
+#erd-toggle.open .arrow{transform:rotate(180deg)}
+#erd-body{display:none;padding:16px;overflow-x:auto}
+#erd-body.open{display:block}
+#erd-svg{min-width:900px;width:100%;height:auto}
+
+/* MAIN LAYOUT */
+#main{display:flex;gap:0;padding:0 24px 24px;margin-top:20px}
+#sidebar{width:240px;flex-shrink:0;position:sticky;top:56px;height:calc(100vh - 60px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:#cbd5e1 transparent;padding-right:6px}
+#sidebar::-webkit-scrollbar{width:4px}
+#sidebar::-webkit-scrollbar-track{background:transparent}
+#sidebar::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:2px}
+.sidebar-label{font-size:10px;font-weight:700;letter-spacing:1px;color:#94a3b8;text-transform:uppercase;padding:4px 2px 8px;margin-top:4px}
+.entity-card{display:flex;align-items:center;gap:10px;padding:10px 10px 10px 0;border-radius:6px;cursor:pointer;transition:background .12s;margin-bottom:2px;border-left:3px solid transparent}
+.entity-card:hover{background:#f1f5f9}
+.entity-card.active{background:var(--active-bg);border-left-color:var(--active)}
+.entity-card .color-strip{width:4px;height:36px;border-radius:2px;flex-shrink:0}
+.entity-card .ec-body{min-width:0}
+.entity-card .ec-name{font-size:12px;font-weight:600;color:#1e293b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.entity-card.active .ec-name{color:var(--active)}
+.entity-card .ec-tag{font-size:10px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.entity-card .ec-count{margin-left:auto;background:#e2e8f0;color:#475569;font-size:10px;font-weight:600;border-radius:10px;padding:1px 6px;white-space:nowrap;flex-shrink:0}
+.entity-card.active .ec-count{background:#dbeafe;color:#1d4ed8}
+
+/* DETAIL PANEL */
+#detail{flex:1;min-width:0;margin-left:16px}
+#detail-inner{background:var(--white);border-radius:8px;border:1px solid var(--border);box-shadow:var(--shadow);overflow:hidden}
+#detail-header{padding:20px 24px 16px;border-bottom:1px solid var(--border)}
+#detail-header .dh-top{display:flex;align-items:center;gap:12px;margin-bottom:4px}
+#detail-header h2{font-size:18px;font-weight:700;color:#0f172a;font-family:monospace}
+#detail-header .dh-accent{width:14px;height:14px;border-radius:3px;flex-shrink:0}
+#detail-header .dh-tag{font-size:13px;color:#64748b}
+#detail-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 24px;border-bottom:1px solid var(--border);background:#fafafa}
+.filter-group{display:flex;gap:4px}
+.filter-btn{background:none;border:1px solid var(--border);border-radius:4px;padding:4px 10px;font-size:12px;cursor:pointer;color:#64748b;font-family:inherit;transition:all .12s}
+.filter-btn.active{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+.filter-btn:hover:not(.active){background:#f1f5f9;border-color:#cbd5e1}
+.toolbar-sep{color:#cbd5e1;font-size:12px}
+#field-count{margin-left:auto;font-size:12px;color:#64748b}
+
+/* TABLE */
+#table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead tr{background:#f8fafc;border-bottom:2px solid var(--border)}
+thead th{padding:10px 12px;text-align:left;font-size:11px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;color:#64748b;white-space:nowrap}
+tbody tr{border-bottom:1px solid #f1f5f9;transition:background .1s}
+tbody tr:hover{background:#f8fafc}
+tbody tr.req-row{border-left:3px solid #bbf7d0}
+tbody tr.fk-row{border-left:3px solid #bfdbfe}
+tbody tr.pk-row{border-left:3px solid #ddd6fe}
+td{padding:9px 12px;vertical-align:top}
+td:first-child{color:#94a3b8;font-size:11px;width:32px}
+.poc-tag{display:inline-flex;align-items:center;gap:3px;background:#dcfce7;color:#15803d;border:1px solid #bbf7d0;border-radius:3px;padding:1px 6px;font-size:10px;font-weight:700;white-space:nowrap;vertical-align:middle;letter-spacing:0.2px}
+.poc-none{color:#e2e8f0;font-size:12px;padding-left:4px}
+tbody tr.poc-row{background:rgba(34,197,94,0.035)}
+tbody tr.poc-row:hover{background:rgba(34,197,94,0.07)}
+.ec-poc{background:#dcfce7;color:#15803d;border:1px solid #bbf7d0;font-size:9px;font-weight:700;border-radius:8px;padding:1px 6px;flex-shrink:0;white-space:nowrap}
+.fn{font-family:'Consolas','SF Mono',monospace;font-weight:600;font-size:12px;color:#0f172a}
+.dt-badge{display:inline-block;border-radius:3px;padding:1px 6px;font-size:10px;font-weight:600}
+.dt-varchar{background:#f1f5f9;color:#475569}
+.dt-char{background:#f1f5f9;color:#475569}
+.dt-date{background:#dbeafe;color:#1e40af}
+.dt-datetime,.dt-timestamp{background:#e0f2fe;color:#0369a1}
+.dt-decimal{background:#dcfce7;color:#15803d}
+.dt-integer,.dt-smallint{background:#ccfbf1;color:#0f766e}
+.dt-boolean{background:#f3e8ff;color:#7c3aed}
+.dt-jsonb{background:#fce7f3;color:#be185d}
+.dt-array{background:#fef3c7;color:#92400e}
+.con-badge{display:inline-flex;align-items:center;gap:4px;border-radius:4px;padding:2px 7px;font-size:11px;font-weight:600;white-space:nowrap}
+.con-pk{background:#f3e8ff;color:#7c3aed}
+.con-fk{background:#dbeafe;color:#0369a1}
+.con-req{background:#f0fdf4;color:#15803d}
+.con-opt{background:#f8fafc;color:#6b7280}
+.con-dot{width:6px;height:6px;border-radius:50%;display:inline-block}
+.con-dot-req{background:#15803d}
+.con-dot-opt{background:#9ca3af}
+.form-badge{display:inline-block;border-radius:4px;padding:2px 7px;font-size:11px;font-weight:600}
+.form-cms{background:#fef3c7;color:#b45309}
+.form-ub{background:#ccfbf1;color:#0f766e}
+.form-both{background:#e5e7eb;color:#374151}
+.form-na{background:#f1f5f9;color:#94a3b8}
+.std-tags{display:flex;gap:3px;flex-wrap:wrap}
+.std-tag{background:#eff6ff;color:#1e40af;border-radius:3px;padding:1px 5px;font-size:10px;font-weight:600}
+.std-tag-i{background:#f0fdf4;color:#15803d}
+.std-tag-835{background:#fdf2f8;color:#be185d}
+.std-tag-270{background:#fff7ed;color:#c2410c}
+.std-tag-271{background:#fefce8;color:#854d0e}
+.std-tag-ncpdp{background:#f5f3ff;color:#6d28d9}
+.std-tag-277{background:#f0f9ff;color:#0284c7}
+td.desc{color:#64748b;font-size:12px;line-height:1.5;max-width:340px}
+
+/* STANDARDS SECTION */
+#standards{margin:0 24px 24px}
+#standards h3{font-size:15px;font-weight:700;color:#0f172a;margin-bottom:14px;padding-top:8px}
+.std-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.std-card{background:var(--white);border:1px solid var(--border);border-radius:8px;padding:16px;box-shadow:var(--shadow)}
+.std-card-icon{font-size:22px;margin-bottom:8px}
+.std-card-name{font-size:14px;font-weight:700;color:#0f172a;margin-bottom:2px}
+.std-card-full{font-size:11px;color:#64748b;font-style:italic;margin-bottom:8px}
+.std-card-desc{font-size:12px;color:#475569;line-height:1.5;margin-bottom:8px}
+.std-card-use{font-size:11px;color:#1e40af;background:#eff6ff;border-radius:4px;padding:4px 8px}
+
+/* FOOTER */
+footer{background:var(--navy);color:#64748b;font-size:11px;text-align:center;padding:16px 24px;line-height:1.6;margin-top:8px}
+
+@media(max-width:900px){
+  #main{flex-direction:column;padding:0 12px 16px}
+  #sidebar{width:100%;position:relative;top:0;height:auto;padding-right:0;display:flex;gap:8px;overflow-x:auto;margin-bottom:12px}
+  .sidebar-label{display:none}
+  .entity-card{flex-direction:column;width:120px;flex-shrink:0;padding:8px}
+  #detail{margin-left:0}
+  .std-grid{grid-template-columns:1fr 1fr}
+  #erd-section{margin:12px}
+}
+</style>
+</head>
+<body>
+
+<nav id="top-nav">
+  <div id="nav-logo">Claims Processing <span>Standard Data Model</span></div>
+  <div id="nav-pills"></div>
+  <div id="search-wrap">
+    <span id="search-icon">&#9906;</span>
+    <input id="global-search" type="text" placeholder="Search fields, entities…" autocomplete="off" spellcheck="false"/>
+    <div id="search-results"></div>
+  </div>
+</nav>
+
+<section id="hero">
+  <h1>Healthcare Claims — <span>Standard Data Model</span></h1>
+  <p>Complete field-level reference across 16 entities | 837P/837I EDI | CMS-1500 &amp; UB-04</p>
+  <div class="stat-chips" id="stat-chips"></div>
+</section>
+
+<section id="erd-section">
+  <button id="erd-toggle" onclick="toggleERD()">
+    <span>&#9635; Entity Relationship Diagram (16 Entities) — Click to expand</span>
+    <span class="arrow">&#9660;</span>
+  </button>
+  <div id="erd-body">
+    <svg id="erd-svg" data-built="1" viewBox="0 0 1260 660" xmlns="http://www.w3.org/2000/svg" font-family="'Segoe UI',system-ui,sans-serif" style="width:100%;min-width:900px">
+<defs>
+  <filter id="eshadow" x="-5%" y="-5%" width="110%" height="110%"><feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="rgba(0,0,0,0.10)"/></filter>
+</defs>
+
+<!-- Canvas -->
+<rect x="0" y="0" width="1260" height="660" rx="10" fill="#f8fafc" stroke="#e2e8f0"/>
+
+<!-- Zone tints -->
+<rect x="0" y="0" width="1260" height="100" rx="10" fill="rgba(124,58,237,0.03)"/>
+<rect x="0" y="205" width="1260" height="110" fill="rgba(30,64,175,0.04)"/>
+<rect x="0" y="410" width="1260" height="150" fill="rgba(3,105,161,0.04)"/>
+<rect x="0" y="555" width="1260" height="105" fill="rgba(15,23,42,0.03)"/>
+
+<!-- Zone labels -->
+<text x="16" y="16" font-size="8" font-weight="700" fill="#b0bac6" letter-spacing="1.5">MASTER / REFERENCE DATA</text>
+<text x="16" y="214" font-size="8" font-weight="700" fill="#b0bac6" letter-spacing="1.5">CORE TRANSACTION</text>
+<text x="16" y="419" font-size="8" font-weight="700" fill="#b0bac6" letter-spacing="1.5">CLAIM DETAIL</text>
+<text x="16" y="564" font-size="8" font-weight="700" fill="#b0bac6" letter-spacing="1.5">DOWNSTREAM</text>
+
+<!-- Zone separator lines -->
+<line x1="8" y1="205" x2="1252" y2="205" stroke="#dde3ec" stroke-width="1" stroke-dasharray="4,4"/>
+<line x1="8" y1="410" x2="1252" y2="410" stroke="#dde3ec" stroke-width="1" stroke-dasharray="4,4"/>
+<line x1="8" y1="555" x2="1252" y2="555" stroke="#dde3ec" stroke-width="1" stroke-dasharray="4,4"/>
+
+<!-- ═══ ENTITY BOXES (w=160, h=50, rx=6) ═══ -->
+
+<!-- ROW 1 · y=30 · bottom=80 -->
+<g id="erd-MEMBER" style="cursor:pointer" onclick="selectEntity('MEMBER')">
+  <rect x="15" y="30" width="160" height="50" rx="6" fill="#7c3aed" filter="url(#eshadow)"/>
+  <text x="95" y="51" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">MEMBER</text>
+  <text x="95" y="67" text-anchor="middle" font-size="9" fill="rgba(255,255,255,.78)">member_id (PK)</text>
+</g>
+<g id="erd-ELIGIBILITY" style="cursor:pointer" onclick="selectEntity('ELIGIBILITY')">
+  <rect x="205" y="30" width="160" height="50" rx="6" fill="#0891b2" filter="url(#eshadow)"/>
+  <text x="285" y="51" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">ELIGIBILITY</text>
+  <text x="285" y="67" text-anchor="middle" font-size="9" fill="rgba(255,255,255,.78)">eligibility_id (PK)</text>
+</g>
+<g id="erd-PAYER_PLAN" style="cursor:pointer" onclick="selectEntity('PAYER_PLAN')">
+  <rect x="455" y="30" width="160" height="50" rx="6" fill="#6d28d9" filter="url(#eshadow)"/>
+  <text x="535" y="51" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">PAYER_PLAN</text>
+  <text x="535" y="67" text-anchor="middle" font-size="9" fill="rgba(255,255,255,.78)">payer_id (PK)</text>
+</g>
+<g id="erd-PROVIDER" style="cursor:pointer" onclick="selectEntity('PROVIDER')">
+  <rect x="715" y="30" width="160" height="50" rx="6" fill="#0f766e" filter="url(#eshadow)"/>
+  <text x="795" y="51" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">PROVIDER</text>
+  <text x="795" y="67" text-anchor="middle" font-size="9" fill="rgba(255,255,255,.78)">provider_id (PK)</text>
+</g>
+<g id="erd-FACILITY" style="cursor:pointer" onclick="selectEntity('FACILITY')">
+  <rect x="935" y="30" width="160" height="50" rx="6" fill="#b45309" filter="url(#eshadow)"/>
+  <text x="1015" y="51" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">FACILITY</text>
+  <text x="1015" y="67" text-anchor="middle" font-size="9" fill="rgba(255,255,255,.78)">facility_id (PK)</text>
+</g>
+
+<!-- ROW 2 · y=225 · bottom=275 · CLAIM_HEADER: x=430-650 cx=540 -->
+<g id="erd-AUTHORIZATION" style="cursor:pointer" onclick="selectEntity('AUTHORIZATION')">
+  <rect x="15" y="225" width="160" height="50" rx="6" fill="#15803d" filter="url(#eshadow)"/>
+  <text x="95" y="246" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">AUTHORIZATION</text>
+  <text x="95" y="262" text-anchor="middle" font-size="9" fill="rgba(255,255,255,.78)">auth_id (PK)</text>
+</g>
+<g id="erd-CLAIM_HEADER" style="cursor:pointer" onclick="selectEntity('CLAIM_HEADER')">
+  <rect x="430" y="225" width="220" height="50" rx="8" fill="#1e40af" filter="url(#eshadow)"/>
+  <text x="540" y="246" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">CLAIM_HEADER</text>
+  <text x="540" y="263" text-anchor="middle" font-size="9" fill="rgba(255,255,255,.78)">claim_id (PK) · Central Entity</text>
+</g>
+
+<!-- ROW 3 · y=425 · bottom=475 -->
+<g id="erd-DIAGNOSIS" style="cursor:pointer" onclick="selectEntity('DIAGNOSIS')">
+  <rect x="15" y="425" width="160" height="50" rx="6" fill="#dc2626" filter="url(#eshadow)"/>
+  <text x="95" y="446" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">DIAGNOSIS</text>
+  <text x="95" y="462" text-anchor="middle" font-size="9" fill="rgba(255,255,255,.78)">diagnosis_id (PK)</text>
+</g>
+<g id="erd-CLAIM_LINE" style="cursor:pointer" onclick="selectEntity('CLAIM_LINE')">
+  <rect x="205" y="425" width="160" height="50" rx="6" fill="#0369a1" filter="url(#eshadow)"/>
+  <text x="285" y="446" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">CLAIM_LINE</text>
+  <text x="285" y="462" text-anchor="middle" font-size="9" fill="rgba(255,255,255,.78)">line_id (PK)</text>
+</g>
+<g id="erd-COORDINATION_OF_BENEFITS" style="cursor:pointer" onclick="selectEntity('COORDINATION_OF_BENEFITS')">
+  <rect x="455" y="425" width="160" height="50" rx="6" fill="#d97706" filter="url(#eshadow)"/>
+  <text x="535" y="446" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">COB</text>
+  <text x="535" y="462" text-anchor="middle" font-size="9" fill="rgba(255,255,255,.78)">cob_id (PK)</text>
+</g>
+<g id="erd-ADJUDICATION" style="cursor:pointer" onclick="selectEntity('ADJUDICATION')">
+  <rect x="700" y="425" width="160" height="50" rx="6" fill="#be185d" filter="url(#eshadow)"/>
+  <text x="780" y="446" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">ADJUDICATION</text>
+  <text x="780" y="462" text-anchor="middle" font-size="9" fill="rgba(255,255,255,.78)">adjudication_id (PK)</text>
+</g>
+<g id="erd-CLAIM_SUSPEND" style="cursor:pointer" onclick="selectEntity('CLAIM_SUSPEND')">
+  <rect x="935" y="425" width="160" height="50" rx="6" fill="#7c3aed" filter="url(#eshadow)"/>
+  <text x="1015" y="446" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">CLAIM_SUSPEND</text>
+  <text x="1015" y="462" text-anchor="middle" font-size="9" fill="rgba(255,255,255,.78)">hold_id (PK)</text>
+</g>
+
+<!-- ROW 4 · y=570 · bottom=620 -->
+<g id="erd-ENCOUNTER" style="cursor:pointer" onclick="selectEntity('ENCOUNTER')">
+  <rect x="15" y="570" width="160" height="50" rx="6" fill="#0369a1" filter="url(#eshadow)"/>
+  <text x="95" y="591" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">ENCOUNTER</text>
+  <text x="95" y="607" text-anchor="middle" font-size="9" fill="rgba(255,255,255,.78)">encounter_id · UB-04</text>
+</g>
+<g id="erd-APPEAL_GRIEVANCE" style="cursor:pointer" onclick="selectEntity('APPEAL_GRIEVANCE')">
+  <rect x="205" y="570" width="185" height="50" rx="6" fill="#dc2626" filter="url(#eshadow)"/>
+  <text x="297" y="591" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">APPEAL_GRIEVANCE</text>
+  <text x="297" y="607" text-anchor="middle" font-size="9" fill="rgba(255,255,255,.78)">appeal_id (PK)</text>
+</g>
+<g id="erd-REMITTANCE" style="cursor:pointer" onclick="selectEntity('REMITTANCE')">
+  <rect x="700" y="570" width="160" height="50" rx="6" fill="#374151" filter="url(#eshadow)"/>
+  <text x="780" y="591" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">REMITTANCE</text>
+  <text x="780" y="607" text-anchor="middle" font-size="9" fill="rgba(255,255,255,.78)">remittance_id · ERA/835</text>
+</g>
+<g id="erd-AUDIT_TRAIL" style="cursor:pointer" onclick="selectEntity('AUDIT_TRAIL')">
+  <rect x="935" y="570" width="160" height="50" rx="6" fill="#0f172a" filter="url(#eshadow)"/>
+  <text x="1015" y="591" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">AUDIT_TRAIL</text>
+  <text x="1015" y="607" text-anchor="middle" font-size="9" fill="rgba(255,255,255,.78)">audit_id · Immutable</text>
+</g>
+
+<!-- ═══════════════════════════════════════════════════════════
+  RELATIONSHIPS
+  Line:    stroke="#4b5563"  stroke-width="2"  (dark slate)
+  Arrows:  explicit <polygon> triangles fill="#1e293b"  (no SVG marker — always visible)
+  Labels:  white rect + bold text at midpoint of longest segment
+  Routing: 100% orthogonal — all segments are horizontal or vertical
+  Buses:   Row1→Row2 y=153/163 · Row2→Row3 y=345–375 · Row3→Row4 y=520
+═══════════════════════════════════════════════════════════ -->
+
+<!-- R1 · MEMBER → ELIGIBILITY · 1:N · horizontal y=55 -->
+<line x1="175" y1="55" x2="198" y2="55" stroke="#4b5563" stroke-width="2"/>
+<polygon points="198,49 198,61 205,55" fill="#1e293b"/>
+<rect x="179" y="40" width="22" height="13" rx="2" fill="white" stroke="#dde3ec" stroke-width="0.5"/>
+<text x="190" y="50" text-anchor="middle" font-size="9" fill="#1e293b" font-weight="700">1:N</text>
+
+<!-- R2 · MEMBER → CLAIM_HEADER · 1:N · down→right→down · bus y=153 -->
+<polyline points="95,80 95,153 430,153 430,218" fill="none" stroke="#4b5563" stroke-width="2"/>
+<polygon points="424,218 436,218 430,225" fill="#1e293b"/>
+<rect x="250" y="140" width="24" height="13" rx="2" fill="white" stroke="#dde3ec" stroke-width="0.5"/>
+<text x="262" y="150" text-anchor="middle" font-size="9" fill="#1e293b" font-weight="700">1:N</text>
+
+<!-- R3 · PAYER_PLAN → CLAIM_HEADER · N:1 · near-vertical · bus y=153 -->
+<polyline points="535,80 535,153 540,153 540,218" fill="none" stroke="#4b5563" stroke-width="2"/>
+<polygon points="534,218 546,218 540,225" fill="#1e293b"/>
+<rect x="543" y="112" width="26" height="13" rx="2" fill="white" stroke="#dde3ec" stroke-width="0.5"/>
+<text x="556" y="122" text-anchor="middle" font-size="9" fill="#1e293b" font-weight="700">N:1</text>
+
+<!-- R4 · PROVIDER → CLAIM_HEADER · N:1 · down→left→down · bus y=153 -->
+<polyline points="795,80 795,153 618,153 618,218" fill="none" stroke="#4b5563" stroke-width="2"/>
+<polygon points="612,218 624,218 618,225" fill="#1e293b"/>
+<rect x="693" y="140" width="26" height="13" rx="2" fill="white" stroke="#dde3ec" stroke-width="0.5"/>
+<text x="706" y="150" text-anchor="middle" font-size="9" fill="#1e293b" font-weight="700">N:1</text>
+
+<!-- R5 · FACILITY → CLAIM_HEADER · N:1 · down→left→down · bus y=163 (offset from R4) -->
+<polyline points="1015,80 1015,163 638,163 638,218" fill="none" stroke="#4b5563" stroke-width="2"/>
+<polygon points="632,218 644,218 638,225" fill="#1e293b"/>
+<rect x="813" y="150" width="26" height="13" rx="2" fill="white" stroke="#dde3ec" stroke-width="0.5"/>
+<text x="826" y="160" text-anchor="middle" font-size="9" fill="#1e293b" font-weight="700">N:1</text>
+
+<!-- R6 · AUTHORIZATION → CLAIM_HEADER · N:1 · horizontal y=250 -->
+<line x1="175" y1="250" x2="423" y2="250" stroke="#4b5563" stroke-width="2"/>
+<polygon points="423,244 423,256 430,250" fill="#1e293b"/>
+<rect x="286" y="237" width="26" height="13" rx="2" fill="white" stroke="#dde3ec" stroke-width="0.5"/>
+<text x="299" y="247" text-anchor="middle" font-size="9" fill="#1e293b" font-weight="700">N:1</text>
+
+<!-- R7 · CLAIM_HEADER → DIAGNOSIS · 1:N · exit x=445 · bus y=345 -->
+<polyline points="445,275 445,345 95,345 95,418" fill="none" stroke="#4b5563" stroke-width="2"/>
+<polygon points="89,418 101,418 95,425" fill="#1e293b"/>
+<rect x="257" y="332" width="24" height="13" rx="2" fill="white" stroke="#dde3ec" stroke-width="0.5"/>
+<text x="269" y="342" text-anchor="middle" font-size="9" fill="#1e293b" font-weight="700">1:N</text>
+
+<!-- R8 · CLAIM_HEADER → CLAIM_LINE · 1:N · exit x=465 · bus y=355 -->
+<polyline points="465,275 465,355 285,355 285,418" fill="none" stroke="#4b5563" stroke-width="2"/>
+<polygon points="279,418 291,418 285,425" fill="#1e293b"/>
+<rect x="362" y="342" width="24" height="13" rx="2" fill="white" stroke="#dde3ec" stroke-width="0.5"/>
+<text x="374" y="352" text-anchor="middle" font-size="9" fill="#1e293b" font-weight="700">1:N</text>
+
+<!-- R9 · CLAIM_HEADER → COB · 1:N · near-vertical exit x=535 -->
+<line x1="535" y1="275" x2="535" y2="418" stroke="#4b5563" stroke-width="2"/>
+<polygon points="529,418 541,418 535,425" fill="#1e293b"/>
+<rect x="540" y="338" width="24" height="13" rx="2" fill="white" stroke="#dde3ec" stroke-width="0.5"/>
+<text x="552" y="348" text-anchor="middle" font-size="9" fill="#1e293b" font-weight="700">1:N</text>
+
+<!-- R10 · CLAIM_HEADER → ADJUDICATION · 1:1 · exit x=570 · bus y=365 -->
+<polyline points="570,275 570,365 780,365 780,418" fill="none" stroke="#4b5563" stroke-width="2"/>
+<polygon points="774,418 786,418 780,425" fill="#1e293b"/>
+<rect x="662" y="352" width="22" height="13" rx="2" fill="white" stroke="#dde3ec" stroke-width="0.5"/>
+<text x="673" y="362" text-anchor="middle" font-size="9" fill="#1e293b" font-weight="700">1:1</text>
+
+<!-- R11 · CLAIM_HEADER → CLAIM_SUSPEND · 1:N · exit x=610 · bus y=375 -->
+<polyline points="610,275 610,375 1015,375 1015,418" fill="none" stroke="#4b5563" stroke-width="2"/>
+<polygon points="1009,418 1021,418 1015,425" fill="#1e293b"/>
+<rect x="799" y="362" width="24" height="13" rx="2" fill="white" stroke="#dde3ec" stroke-width="0.5"/>
+<text x="811" y="372" text-anchor="middle" font-size="9" fill="#1e293b" font-weight="700">1:N</text>
+
+<!-- R12 · CLAIM_HEADER → APPEAL_GRIEVANCE · 1:N · exit left · down→left→down at x=192 -->
+<polyline points="430,275 430,308 192,308 192,595" fill="none" stroke="#4b5563" stroke-width="2"/>
+<line x1="192" y1="595" x2="198" y2="595" stroke="#4b5563" stroke-width="2"/>
+<polygon points="198,589 198,601 205,595" fill="#1e293b"/>
+<rect x="298" y="295" width="24" height="13" rx="2" fill="white" stroke="#dde3ec" stroke-width="0.5"/>
+<text x="310" y="305" text-anchor="middle" font-size="9" fill="#1e293b" font-weight="700">1:N</text>
+
+<!-- R13 · CLAIM_LINE → ENCOUNTER · 1:1 · dashed · bus y=520 -->
+<polyline points="285,475 285,520 95,520 95,563" fill="none" stroke="#4b5563" stroke-width="2" stroke-dasharray="6,3"/>
+<polygon points="89,563 101,563 95,570" fill="#1e293b"/>
+<rect x="178" y="507" width="22" height="13" rx="2" fill="white" stroke="#dde3ec" stroke-width="0.5"/>
+<text x="189" y="517" text-anchor="middle" font-size="9" fill="#1e293b" font-weight="700">1:1</text>
+
+<!-- R14 · ADJUDICATION → REMITTANCE · N:1 · straight vertical -->
+<line x1="780" y1="475" x2="780" y2="563" stroke="#4b5563" stroke-width="2"/>
+<polygon points="774,563 786,563 780,570" fill="#1e293b"/>
+<rect x="784" y="514" width="26" height="13" rx="2" fill="white" stroke="#dde3ec" stroke-width="0.5"/>
+<text x="797" y="524" text-anchor="middle" font-size="9" fill="#1e293b" font-weight="700">N:1</text>
+
+<!-- R15 · CLAIM_HEADER → AUDIT_TRAIL · dashed · right→down→left -->
+<polyline points="650,250 1200,250 1200,595 1103,595" fill="none" stroke="#4b5563" stroke-width="2" stroke-dasharray="6,3"/>
+<polygon points="1095,595 1103,589 1103,601" fill="#1e293b"/>
+<rect x="905" y="237" width="42" height="13" rx="2" fill="white" stroke="#dde3ec" stroke-width="0.5"/>
+<text x="926" y="247" text-anchor="middle" font-size="8" fill="#64748b" font-style="italic">logs all</text>
+
+<!-- LEGEND -->
+<rect x="12" y="636" width="560" height="18" rx="4" fill="#fff" stroke="#e2e8f0"/>
+<line x1="20" y1="645" x2="44" y2="645" stroke="#4b5563" stroke-width="2"/>
+<polygon points="38,639 38,651 44,645" fill="#1e293b"/>
+<text x="52" y="649" font-size="9" fill="#475569" font-weight="600">Direct relationship</text>
+<line x1="166" y1="645" x2="190" y2="645" stroke="#4b5563" stroke-width="2" stroke-dasharray="6,3"/>
+<polygon points="184,639 184,651 190,645" fill="#1e293b"/>
+<text x="198" y="649" font-size="9" fill="#475569" font-weight="600">Optional / conditional</text>
+<rect x="320" y="637" width="22" height="13" rx="2" fill="#f8fafc" stroke="#dde3ec"/>
+<text x="331" y="647" text-anchor="middle" font-size="9" fill="#1e293b" font-weight="700">1:N</text>
+<text x="350" y="649" font-size="9" fill="#475569">= cardinality  ·  Click any entity to view its fields →</text>
+</svg>
+  </div>
+</section>
+
+<div id="main">
+  <aside id="sidebar">
+    <div class="sidebar-label">Entities</div>
+    <div id="entity-list"></div>
+  </aside>
+  <section id="detail">
+    <div id="detail-inner">
+      <div id="detail-header">
+        <div class="dh-top">
+          <div class="dh-accent" id="dh-accent"></div>
+          <h2 id="dh-name"></h2>
+        </div>
+        <div class="dh-tag" id="dh-tag"></div>
+      </div>
+      <div id="detail-toolbar">
+        <div class="filter-group" id="constraint-filters">
+          <button class="filter-btn active" data-cf="all">All</button>
+          <button class="filter-btn" data-cf="required">Required</button>
+          <button class="filter-btn" data-cf="optional">Optional</button>
+        </div>
+        <span class="toolbar-sep">|</span>
+        <div class="filter-group" id="form-filters">
+          <button class="filter-btn active" data-ff="all">All Forms</button>
+          <button class="filter-btn" data-ff="CMS-1500">CMS-1500</button>
+          <button class="filter-btn" data-ff="UB-04">UB-04</button>
+          <button class="filter-btn" data-ff="Both">Both</button>
+        </div>
+        <span class="toolbar-sep">|</span>
+        <div class="filter-group" id="poc-filter">
+          <button class="filter-btn active" data-poc="all">All Fields</button>
+          <button class="filter-btn" data-poc="poc" style="border-color:#bbf7d0;color:#15803d">KP PoC Used</button>
+        </div>
+        <span id="field-count"></span>
+      </div>
+      <div id="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th style="white-space:nowrap">In KP PoC</th>
+              <th>Field Name</th>
+              <th>Data Type</th>
+              <th>Constraint</th>
+              <th>Form</th>
+              <th>Standard</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody id="field-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</div>
+
+<section id="standards">
+  <h3>EDI Standards Quick Reference</h3>
+  <div class="std-grid" id="std-grid"></div>
+</section>
+
+<footer id="footer-note">
+  Standard data model based on HIPAA EDI standards (ASC X12 Version 5010) and CMS claim specifications.
+  Represents industry-standard fields for US commercial, Medicare, and Medicaid claims processing.
+  Entity field counts represent commonly implemented fields — production systems may extend further.
+</footer>
+
+<script>
+const ENTITIES = [
+{id:"MEMBER",name:"MEMBER",color:"#7c3aed",tagline:"Health plan member and subscriber demographics",fields:[
+{num:1,name:"member_id",type:"VARCHAR(20)",constraint:"PK",form:"Both",standard:"—",description:"Unique member identifier assigned by the health plan"},
+{num:2,name:"subscriber_id",type:"VARCHAR(20)",constraint:"FK",form:"Both",standard:"—",description:"Reference to primary subscriber if this member is a dependent"},
+{num:3,name:"last_name",type:"VARCHAR(50)",constraint:"Required",form:"Both",standard:"837P Loop 2010BA / 837I Loop 2010BA",description:"Member last name as it appears on the ID card"},
+{num:4,name:"first_name",type:"VARCHAR(50)",constraint:"Required",form:"Both",standard:"837P/I",description:"Member first name"},
+{num:5,name:"middle_initial",type:"VARCHAR(1)",constraint:"Optional",form:"Both",standard:"837P/I",description:"Middle initial"},
+{num:6,name:"date_of_birth",type:"DATE",constraint:"Required",form:"Both",standard:"837P/I DMG03",description:"Date of birth — used for eligibility, COB, and age-based benefit determination"},
+{num:7,name:"gender_code",type:"CHAR(1)",constraint:"Required",form:"Both",standard:"837P/I DMG02",description:"M=Male, F=Female, U=Unknown — required for some claim types and COB"},
+{num:8,name:"ssn",type:"VARCHAR(11)",constraint:"Optional",form:"Both",standard:"—",description:"Social Security Number (masked/tokenized for HIPAA compliance)"},
+{num:9,name:"medicaid_id",type:"VARCHAR(20)",constraint:"Optional",form:"Both",standard:"—",description:"State Medicaid beneficiary ID when LOB=Medicaid"},
+{num:10,name:"medicare_beneficiary_id",type:"VARCHAR(11)",constraint:"Optional",form:"Both",standard:"—",description:"MBI — 11-character alphanumeric replacing the legacy HIC number"},
+{num:11,name:"address_line1",type:"VARCHAR(100)",constraint:"Required",form:"Both",standard:"837P/I N3",description:"Primary mailing address"},
+{num:12,name:"address_line2",type:"VARCHAR(100)",constraint:"Optional",form:"Both",standard:"837P/I N3",description:"Suite, apartment, PO Box"},
+{num:13,name:"city",type:"VARCHAR(50)",constraint:"Required",form:"Both",standard:"837P/I N4",description:"City of residence"},
+{num:14,name:"state_code",type:"CHAR(2)",constraint:"Required",form:"Both",standard:"837P/I N4",description:"2-letter USPS state abbreviation"},
+{num:15,name:"zip_code",type:"VARCHAR(10)",constraint:"Required",form:"Both",standard:"837P/I N4",description:"5-digit or ZIP+4 postal code"},
+{num:16,name:"phone_primary",type:"VARCHAR(15)",constraint:"Optional",form:"Both",standard:"—",description:"Primary contact phone number"},
+{num:17,name:"email_address",type:"VARCHAR(100)",constraint:"Optional",form:"Both",standard:"—",description:"Contact email — increasingly required for member communications"},
+{num:18,name:"relationship_code",type:"VARCHAR(2)",constraint:"Required",form:"Both",standard:"837P/I SBR02",description:"18=Self, 01=Spouse, 19=Child, 21=Unknown, 53=Life Partner"},
+{num:19,name:"plan_id",type:"VARCHAR(20)",constraint:"FK",form:"Both",standard:"—",description:"Reference to active health plan record"},
+{num:20,name:"group_number",type:"VARCHAR(20)",constraint:"Required",form:"Both",standard:"837P/I SBR03",description:"Employer group identifier"},
+{num:21,name:"member_sequence_number",type:"VARCHAR(5)",constraint:"Optional",form:"Both",standard:"—",description:"Sequence within the subscriber's family unit"},
+{num:22,name:"eligibility_start_date",type:"DATE",constraint:"Required",form:"Both",standard:"270/271",description:"Coverage effective date — verified against DOS"},
+{num:23,name:"eligibility_end_date",type:"DATE",constraint:"Optional",form:"Both",standard:"270/271",description:"Coverage termination date — null if currently active"},
+{num:24,name:"cobra_flag",type:"BOOLEAN",constraint:"Optional",form:"Both",standard:"—",description:"Whether member is on COBRA continuation coverage"},
+{num:25,name:"grace_period_flag",type:"BOOLEAN",constraint:"Optional",form:"Both",standard:"—",description:"Member in premium grace period — affects claim processing"}
+]},
+{id:"CLAIM_HEADER",name:"CLAIM_HEADER",color:"#1e40af",tagline:"The primary claim record — one per submitted claim",fields:[
+{num:1,name:"claim_id",type:"VARCHAR(30)",constraint:"PK",form:"Both",standard:"—",description:"Internal unique claim identifier (UUID or system-generated)"},
+{num:2,name:"claim_number",type:"VARCHAR(30)",constraint:"Required",form:"Both",standard:"837P/I CLM01",description:"External payer-facing claim reference number"},
+{num:3,name:"form_type_code",type:"VARCHAR(10)",constraint:"Required",form:"Both",standard:"—",description:"CMS-1500 (professional) or UB-04 (institutional)"},
+{num:4,name:"claim_filing_indicator",type:"VARCHAR(2)",constraint:"Required",form:"Both",standard:"837P/I SBR09",description:"CI=Commercial, MB=Medicare Part B, MC=Medicaid, HM=HMO, MA=Medicare Part A, CH=CHAMPUS"},
+{num:5,name:"claim_frequency_code",type:"VARCHAR(1)",constraint:"Required",form:"Both",standard:"837P/I CLM05-3",description:"1=Original, 7=Replacement/Corrected, 8=Void/Cancel"},
+{num:6,name:"original_claim_id",type:"VARCHAR(30)",constraint:"FK",form:"Both",standard:"837P/I REF F8",description:"Reference to original claim for corrections and voids"},
+{num:7,name:"interchange_control_number",type:"VARCHAR(9)",constraint:"Optional",form:"Both",standard:"837P/I ISA13",description:"EDI interchange control number from submitting clearinghouse"},
+{num:8,name:"submission_date",type:"DATE",constraint:"Required",form:"Both",standard:"—",description:"Date claim was submitted by the provider or clearinghouse"},
+{num:9,name:"received_date",type:"DATE",constraint:"Required",form:"Both",standard:"277",description:"Date claim was received and loaded into payer adjudication system"},
+{num:10,name:"processed_date",type:"DATE",constraint:"Optional",form:"Both",standard:"—",description:"Date claim was adjudicated (finalized as paid/denied)"},
+{num:11,name:"paid_date",type:"DATE",constraint:"Optional",form:"Both",standard:"835",description:"Date payment was issued — triggers ERA/835 generation"},
+{num:12,name:"status_code",type:"VARCHAR(5)",constraint:"Required",form:"Both",standard:"277",description:"HIPAA 277 status: 1=Accepted, 2=Returned, 3=Pending, 4=Denied, 5=Adjusted"},
+{num:13,name:"service_from_date",type:"DATE",constraint:"Required",form:"Both",standard:"837P/I DTP472",description:"Date of service start — critical for auth and eligibility matching"},
+{num:14,name:"service_to_date",type:"DATE",constraint:"Required",form:"Both",standard:"837P/I DTP472",description:"Date of service end"},
+{num:15,name:"member_id",type:"VARCHAR(20)",constraint:"FK",form:"Both",standard:"837P/I Loop 2010BA",description:"Reference to the member/patient record"},
+{num:16,name:"billing_provider_id",type:"VARCHAR(20)",constraint:"FK",form:"Both",standard:"837P/I Loop 2010AA",description:"The provider responsible for billing the claim"},
+{num:17,name:"rendering_provider_id",type:"VARCHAR(20)",constraint:"FK",form:"CMS-1500",standard:"837P Loop 2310B",description:"Provider who rendered the service (may differ from billing)"},
+{num:18,name:"referring_provider_id",type:"VARCHAR(20)",constraint:"FK",form:"Both",standard:"837P/I Loop 2310A",description:"Provider who referred the patient"},
+{num:19,name:"supervising_provider_id",type:"VARCHAR(20)",constraint:"FK",form:"CMS-1500",standard:"837P Loop 2310D",description:"Supervising physician (e.g., for PA/NP encounters)"},
+{num:20,name:"attending_provider_id",type:"VARCHAR(20)",constraint:"FK",form:"UB-04",standard:"837I Loop 2310A",description:"Attending physician on inpatient/facility claims"},
+{num:21,name:"operating_provider_id",type:"VARCHAR(20)",constraint:"FK",form:"UB-04",standard:"837I Loop 2310B",description:"Operating surgeon on surgical facility claims"},
+{num:22,name:"facility_id",type:"VARCHAR(20)",constraint:"FK",form:"Both",standard:"837P/I Loop 2010AB",description:"Service facility — where the service was rendered"},
+{num:23,name:"primary_payer_id",type:"VARCHAR(20)",constraint:"FK",form:"Both",standard:"837P/I Loop 2000B",description:"Primary insurance payer"},
+{num:24,name:"secondary_payer_id",type:"VARCHAR(20)",constraint:"FK",form:"Both",standard:"837P/I Loop 2320",description:"Secondary payer for COB claims"},
+{num:25,name:"tertiary_payer_id",type:"VARCHAR(20)",constraint:"FK",form:"Both",standard:"837P/I Loop 2320",description:"Tertiary payer for rare triple-COB scenarios"},
+{num:26,name:"place_of_service_code",type:"VARCHAR(2)",constraint:"Required",form:"CMS-1500",standard:"837P CLM05-1",description:"11=Office, 21=Inpatient, 22=Outpatient Hosp, 23=ER, 31=SNF, 81=Independent Lab"},
+{num:27,name:"total_billed_amount",type:"DECIMAL(12,2)",constraint:"Required",form:"Both",standard:"837P/I CLM02",description:"Total charges billed by provider — before any adjustments"},
+{num:28,name:"total_allowed_amount",type:"DECIMAL(12,2)",constraint:"Optional",form:"Both",standard:"835",description:"Contractually allowed amount after repricing — set during adjudication"},
+{num:29,name:"total_paid_amount",type:"DECIMAL(12,2)",constraint:"Optional",form:"Both",standard:"835",description:"Net payment amount after COB, deductibles, copays, and coinsurance"},
+{num:30,name:"total_member_liability",type:"DECIMAL(12,2)",constraint:"Optional",form:"Both",standard:"835",description:"Member's total out-of-pocket responsibility (deductible + copay + coins)"},
+{num:31,name:"deductible_amount",type:"DECIMAL(12,2)",constraint:"Optional",form:"Both",standard:"835",description:"Portion applied to member's annual deductible"},
+{num:32,name:"copay_amount",type:"DECIMAL(12,2)",constraint:"Optional",form:"Both",standard:"835",description:"Fixed copayment amount applied"},
+{num:33,name:"coinsurance_amount",type:"DECIMAL(12,2)",constraint:"Optional",form:"Both",standard:"835",description:"Percentage-based member coinsurance portion"},
+{num:34,name:"cob_amount",type:"DECIMAL(12,2)",constraint:"Optional",form:"Both",standard:"835",description:"Amount covered by secondary/tertiary payer in COB scenarios"},
+{num:35,name:"line_of_business_code",type:"VARCHAR(20)",constraint:"Required",form:"Both",standard:"—",description:"Commercial, Medicare_Advantage, Medicare_FFS, Medicaid, Medi-Cal, CHIP, Tricare"},
+{num:36,name:"group_number",type:"VARCHAR(20)",constraint:"Required",form:"Both",standard:"837P/I SBR03",description:"Employer group plan number"},
+{num:37,name:"assignment_of_benefits",type:"CHAR(1)",constraint:"Required",form:"Both",standard:"837P CLM08",description:"Y=Payment to provider, N=Payment to patient"},
+{num:38,name:"release_of_information",type:"CHAR(1)",constraint:"Required",form:"Both",standard:"837P CLM09",description:"A=Appropriate release on file, Y=Yes, I=Informed consent, N=No"},
+{num:39,name:"patient_signature_source",type:"CHAR(1)",constraint:"Required",form:"Both",standard:"837P CLM10",description:"P=Paper signed form, S=Signature on file, C=Electronic consent"},
+{num:40,name:"informational_codes",type:"VARCHAR[]",constraint:"Optional",form:"Both",standard:"—",description:"Informational flag codes used by payer systems to indicate special routing, pricing, or processing conditions for this claim"},
+{num:41,name:"suspend_codes",type:"VARCHAR[]",constraint:"Optional",form:"Both",standard:"—",description:"Suspend codes indicating the claim requires additional review or action before adjudication can proceed"},
+{num:42,name:"prior_auth_number",type:"VARCHAR(30)",constraint:"Optional",form:"Both",standard:"837P/I REF G1",description:"Prior authorization number — must match auth record"},
+{num:43,name:"referral_number",type:"VARCHAR(30)",constraint:"Optional",form:"Both",standard:"837P/I REF 9F",description:"Referral number issued by PCP or UM department"},
+{num:44,name:"accident_date",type:"DATE",constraint:"Optional",form:"Both",standard:"837P/I DTP439",description:"Date of accident for auto/workers comp liability claims"},
+{num:45,name:"accident_state",type:"CHAR(2)",constraint:"Optional",form:"Both",standard:"837P CLM13",description:"State where accident occurred"}
+]},
+{id:"CLAIM_LINE",name:"CLAIM_LINE",color:"#0369a1",tagline:"Individual service line items — one claim contains 1 to 50+ lines",fields:[
+{num:1,name:"line_id",type:"VARCHAR(30)",constraint:"PK",form:"Both",standard:"—",description:"Unique service line identifier"},
+{num:2,name:"claim_id",type:"VARCHAR(30)",constraint:"FK",form:"Both",standard:"—",description:"Parent claim reference"},
+{num:3,name:"line_number",type:"SMALLINT",constraint:"Required",form:"Both",standard:"837P/I LX01",description:"Sequential line number within the claim (1, 2, 3...)"},
+{num:4,name:"service_from_date",type:"DATE",constraint:"Required",form:"Both",standard:"837P/I DTP472",description:"Line-level service start date (may differ from claim header)"},
+{num:5,name:"service_to_date",type:"DATE",constraint:"Required",form:"Both",standard:"837P/I DTP472",description:"Line-level service end date"},
+{num:6,name:"place_of_service_code",type:"VARCHAR(2)",constraint:"Optional",form:"CMS-1500",standard:"837P SV105",description:"Per-line POS override — inherits from header if not specified"},
+{num:7,name:"revenue_code",type:"VARCHAR(4)",constraint:"Required",form:"UB-04",standard:"837I SV202",description:"4-digit UB revenue code: 0100=Room/Board, 0360=OR, 0450/0451=ER, 0730=EKG"},
+{num:8,name:"cpt_code",type:"VARCHAR(5)",constraint:"Required",form:"CMS-1500",standard:"837P SV101-2",description:"5-digit Current Procedural Terminology code — AMA maintained"},
+{num:9,name:"hcpcs_code",type:"VARCHAR(5)",constraint:"Optional",form:"Both",standard:"837P/I SV101-2",description:"HCPCS Level II: A=Medical supplies, E=DME, J=Drugs, L=Orthotics"},
+{num:10,name:"modifier_1",type:"VARCHAR(2)",constraint:"Optional",form:"Both",standard:"837P SV101-3",description:"First modifier: 25=Sig E/M same day, 26=Prof component, 59=Distinct proc, TC=Tech component"},
+{num:11,name:"modifier_2",type:"VARCHAR(2)",constraint:"Optional",form:"Both",standard:"837P SV101-4",description:"Second modifier code"},
+{num:12,name:"modifier_3",type:"VARCHAR(2)",constraint:"Optional",form:"Both",standard:"837P SV101-5",description:"Third modifier code"},
+{num:13,name:"modifier_4",type:"VARCHAR(2)",constraint:"Optional",form:"Both",standard:"837P SV101-6",description:"Fourth modifier code"},
+{num:14,name:"procedure_description",type:"VARCHAR(200)",constraint:"Optional",form:"Both",standard:"—",description:"Human-readable description of the procedure"},
+{num:15,name:"units_of_service",type:"DECIMAL(8,3)",constraint:"Required",form:"Both",standard:"837P SV104 / 837I SV205",description:"Number of units: visits, days, hours, milligrams, etc."},
+{num:16,name:"unit_type_code",type:"VARCHAR(2)",constraint:"Optional",form:"Both",standard:"837P/I SV103",description:"UN=Unit, DA=Days, F2=International Unit, MJ=Minutes, ML=Milliliter"},
+{num:17,name:"billed_amount",type:"DECIMAL(10,2)",constraint:"Required",form:"Both",standard:"837P SV102 / 837I SV203",description:"Charge for this service line"},
+{num:18,name:"allowed_amount",type:"DECIMAL(10,2)",constraint:"Optional",form:"Both",standard:"835 CLP segment",description:"Contractually allowed amount for this line"},
+{num:19,name:"paid_amount",type:"DECIMAL(10,2)",constraint:"Optional",form:"Both",standard:"835 SVC segment",description:"Payment amount for this line after all adjustments"},
+{num:20,name:"deductible_amount",type:"DECIMAL(10,2)",constraint:"Optional",form:"Both",standard:"835 CAS",description:"Line-level deductible applied"},
+{num:21,name:"copay_amount",type:"DECIMAL(10,2)",constraint:"Optional",form:"Both",standard:"835 CAS",description:"Line-level copay applied"},
+{num:22,name:"coinsurance_amount",type:"DECIMAL(10,2)",constraint:"Optional",form:"Both",standard:"835 CAS",description:"Line-level coinsurance applied"},
+{num:23,name:"adjustment_reason_code",type:"VARCHAR(5)",constraint:"Optional",form:"Both",standard:"835 CAS02",description:"ANSI X12 reason: 1=Deductible, 2=Coinsurance, 45=Charge exceeds fee schedule, 97=Payment included"},
+{num:24,name:"group_code",type:"VARCHAR(2)",constraint:"Optional",form:"Both",standard:"835 CAS01",description:"CO=Contractual Obligation, PR=Patient Responsibility, OA=Other Adjustment, PI=Payer Initiated"},
+{num:25,name:"remark_code",type:"VARCHAR(5)",constraint:"Optional",form:"Both",standard:"835 MOA",description:"ANSI remittance remark: MA01=More info from provider, N10=Payment per negotiated rate"},
+{num:26,name:"line_status",type:"VARCHAR(20)",constraint:"Required",form:"Both",standard:"—",description:"Paid / Denied / Partially_Paid / Pending / Suspended"},
+{num:27,name:"denial_code",type:"VARCHAR(10)",constraint:"Optional",form:"Both",standard:"—",description:"Payer-specific denial code applied at line level"},
+{num:28,name:"rendering_provider_id",type:"VARCHAR(20)",constraint:"FK",form:"Both",standard:"837P/I Loop 2420A",description:"Per-line rendering provider (common in group practices)"},
+{num:29,name:"ordering_provider_id",type:"VARCHAR(20)",constraint:"FK",form:"Both",standard:"837P/I Loop 2420E",description:"Provider who ordered the test or item (labs, DME, imaging)"},
+{num:30,name:"ndc_code",type:"VARCHAR(11)",constraint:"Optional",form:"Both",standard:"837P/I CTP",description:"11-digit National Drug Code for drug line items: 5+4+2 format"},
+{num:31,name:"ndc_quantity",type:"DECIMAL(10,3)",constraint:"Optional",form:"Both",standard:"837P/I CTP",description:"Quantity of drug administered"},
+{num:32,name:"ndc_unit",type:"VARCHAR(5)",constraint:"Optional",form:"Both",standard:"837P/I CTP",description:"UN=Unit, ML=Milliliter, GR=Gram, F2=International Unit"},
+{num:33,name:"compound_drug_flag",type:"BOOLEAN",constraint:"Optional",form:"Both",standard:"NCPDP",description:"Indicates compounded medication — requires special review"},
+{num:34,name:"dme_certificate_number",type:"VARCHAR(30)",constraint:"Optional",form:"Both",standard:"837P/I REF EW",description:"Certificate of Medical Necessity number for DME items"},
+{num:35,name:"anesthesia_minutes",type:"SMALLINT",constraint:"Optional",form:"CMS-1500",standard:"837P SV122",description:"Number of anesthesia minutes for anesthesia billing"}
+]},
+{id:"DIAGNOSIS",name:"DIAGNOSIS",color:"#dc2626",tagline:"ICD diagnostic codes attached to a claim — drives medical necessity and DRG",fields:[
+{num:1,name:"diagnosis_id",type:"VARCHAR(20)",constraint:"PK",form:"Both",standard:"—",description:"Unique diagnosis record identifier"},
+{num:2,name:"claim_id",type:"VARCHAR(30)",constraint:"FK",form:"Both",standard:"—",description:"Parent claim reference"},
+{num:3,name:"sequence_number",type:"SMALLINT",constraint:"Required",form:"Both",standard:"837P/I HI",description:"Reporting order: 1=Principal/Primary, 2-25=Secondary diagnoses"},
+{num:4,name:"diagnosis_type",type:"VARCHAR(20)",constraint:"Required",form:"Both",standard:"837P/I HI qualifier",description:"Principal=ABK, Admitting=ABJ, External_Cause=ABN, Other=ABF, Patient_Reason=APR"},
+{num:5,name:"icd_version",type:"SMALLINT",constraint:"Required",form:"Both",standard:"837P/I HI",description:"10 (ICD-10-CM standard since Oct 2015) or 11 (future ICD-11)"},
+{num:6,name:"icd_code",type:"VARCHAR(10)",constraint:"Required",form:"Both",standard:"837P/I HI02",description:"ICD-10-CM code: up to 7 characters, e.g., M54.5 (low back pain), I21.01 (STEMI)"},
+{num:7,name:"icd_description",type:"VARCHAR(300)",constraint:"Optional",form:"Both",standard:"—",description:"Full text description of the ICD code"},
+{num:8,name:"poa_indicator",type:"CHAR(1)",constraint:"Required",form:"UB-04",standard:"837I HI",description:"Y=Present on Admission, N=Not present, U=Unknown, W=Clinically undetermined, 1=Exempt from POA"},
+{num:9,name:"chronic_condition_flag",type:"BOOLEAN",constraint:"Optional",form:"Both",standard:"—",description:"Indicates a chronic/long-term condition — used in care management and risk stratification"},
+{num:10,name:"hcc_category_code",type:"VARCHAR(10)",constraint:"Optional",form:"Both",standard:"—",description:"Hierarchical Condition Category code — used for Medicare Advantage risk adjustment"},
+{num:11,name:"hcc_weight",type:"DECIMAL(6,4)",constraint:"Optional",form:"Both",standard:"—",description:"RAF score contribution of this HCC — drives capitation payment in MA"},
+{num:12,name:"principal_dx_flag",type:"BOOLEAN",constraint:"Required",form:"Both",standard:"—",description:"Indicates if this is the principal/primary diagnosis driving the encounter"}
+]},
+{id:"PROVIDER",name:"PROVIDER",color:"#0f766e",tagline:"All provider types — billing, rendering, attending, referring, supervising",fields:[
+{num:1,name:"provider_id",type:"VARCHAR(20)",constraint:"PK",form:"Both",standard:"—",description:"Internal unique provider identifier"},
+{num:2,name:"provider_role",type:"VARCHAR(20)",constraint:"Required",form:"Both",standard:"—",description:"Billing / Rendering / Attending / Referring / Supervising / Ordering / Operating"},
+{num:3,name:"entity_type",type:"CHAR(1)",constraint:"Required",form:"Both",standard:"837P/I NM101",description:"1=Person (individual provider), 2=Non-Person (organization/group)"},
+{num:4,name:"npi",type:"VARCHAR(10)",constraint:"Required",form:"Both",standard:"837P/I NM109 NPI",description:"10-digit National Provider Identifier — Type 1 (individual) or Type 2 (organization)"},
+{num:5,name:"ein",type:"VARCHAR(10)",constraint:"Optional",form:"Both",standard:"837P/I REF EI",description:"Federal Employer Identification Number — used for 1099 and payment routing"},
+{num:6,name:"ssn",type:"VARCHAR(9)",constraint:"Optional",form:"Both",standard:"837P/I REF SY",description:"SSN for solo practitioners without EIN (masked/encrypted)"},
+{num:7,name:"provider_name",type:"VARCHAR(100)",constraint:"Required",form:"Both",standard:"837P/I NM103",description:"Last name (person) or organization name (group)"},
+{num:8,name:"first_name",type:"VARCHAR(50)",constraint:"Optional",form:"Both",standard:"837P/I NM104",description:"First name — required for Type 1 (individual) NPIs"},
+{num:9,name:"middle_name",type:"VARCHAR(50)",constraint:"Optional",form:"Both",standard:"837P/I NM105",description:"Middle name or initial"},
+{num:10,name:"name_suffix",type:"VARCHAR(5)",constraint:"Optional",form:"Both",standard:"837P/I NM107",description:"Jr, Sr, II, MD, DO, etc."},
+{num:11,name:"taxonomy_code",type:"VARCHAR(10)",constraint:"Required",form:"Both",standard:"837P/I PRV03",description:"Healthcare Provider Taxonomy: 207Q00000X=Family Medicine, 282N00000X=General Hospital"},
+{num:12,name:"specialty_code",type:"VARCHAR(10)",constraint:"Optional",form:"Both",standard:"—",description:"Payer-specific specialty code (may differ from NUCC taxonomy)"},
+{num:13,name:"specialty_description",type:"VARCHAR(100)",constraint:"Optional",form:"Both",standard:"—",description:"Human-readable specialty (e.g., Orthopedic Surgery, Cardiology)"},
+{num:14,name:"license_number",type:"VARCHAR(30)",constraint:"Required",form:"Both",standard:"837P/I REF 0B",description:"State medical license number"},
+{num:15,name:"license_state",type:"CHAR(2)",constraint:"Required",form:"Both",standard:"837P/I REF 0B",description:"State issuing the license"},
+{num:16,name:"license_expiry_date",type:"DATE",constraint:"Required",form:"Both",standard:"—",description:"License expiration date — triggers credentialing alerts"},
+{num:17,name:"dea_number",type:"VARCHAR(9)",constraint:"Optional",form:"Both",standard:"837P/I REF G2",description:"DEA registration number — required for controlled substance prescriptions"},
+{num:18,name:"upin",type:"VARCHAR(6)",constraint:"Optional",form:"Both",standard:"—",description:"Legacy UPIN (pre-NPI) — still referenced in some older systems"},
+{num:19,name:"medicaid_provider_id",type:"VARCHAR(20)",constraint:"Optional",form:"Both",standard:"—",description:"State Medicaid provider enrollment ID"},
+{num:20,name:"medicare_ptan",type:"VARCHAR(15)",constraint:"Optional",form:"Both",standard:"—",description:"Medicare Provider Transaction Access Number assigned by MAC"},
+{num:21,name:"address_line1",type:"VARCHAR(100)",constraint:"Required",form:"Both",standard:"837P/I N3",description:"Practice/service address"},
+{num:22,name:"city",type:"VARCHAR(50)",constraint:"Required",form:"Both",standard:"837P/I N4",description:"City"},
+{num:23,name:"state_code",type:"CHAR(2)",constraint:"Required",form:"Both",standard:"837P/I N4",description:"State"},
+{num:24,name:"zip_code",type:"VARCHAR(10)",constraint:"Required",form:"Both",standard:"837P/I N4",description:"ZIP code"},
+{num:25,name:"phone",type:"VARCHAR(15)",constraint:"Required",form:"Both",standard:"837P/I PER",description:"Contact telephone number"},
+{num:26,name:"network_status",type:"VARCHAR(20)",constraint:"Required",form:"Both",standard:"—",description:"In_Network / Out_of_Network / Non_Participating / Preferred"},
+{num:27,name:"network_effective_date",type:"DATE",constraint:"Required",form:"Both",standard:"—",description:"Date provider joined the network"},
+{num:28,name:"network_termination_date",type:"DATE",constraint:"Optional",form:"Both",standard:"—",description:"Date provider left the network — null if currently active"},
+{num:29,name:"contracted_status",type:"VARCHAR(20)",constraint:"Required",form:"Both",standard:"—",description:"Contracted / Non_Contracted — drives payment and benefit application"},
+{num:30,name:"contracted_rate_schedule_id",type:"VARCHAR(20)",constraint:"FK",form:"Both",standard:"—",description:"Reference to applicable fee schedule or contract terms"},
+{num:31,name:"credentialing_status",type:"VARCHAR(20)",constraint:"Required",form:"Both",standard:"—",description:"Active / Pending / Expired / Denied / Suspended"},
+{num:32,name:"credentialing_expiry_date",type:"DATE",constraint:"Required",form:"Both",standard:"—",description:"Credentialing expiration requiring renewal"},
+{num:33,name:"sanction_flag",type:"BOOLEAN",constraint:"Required",form:"Both",standard:"—",description:"OIG/SAM exclusion flag — claim cannot be paid if provider is excluded"},
+{num:34,name:"sanction_date",type:"DATE",constraint:"Optional",form:"Both",standard:"—",description:"Date sanction/exclusion was imposed"},
+{num:35,name:"accepting_new_patients",type:"BOOLEAN",constraint:"Optional",form:"Both",standard:"—",description:"For member routing and PCP assignment"},
+{num:36,name:"group_npi",type:"VARCHAR(10)",constraint:"Optional",form:"Both",standard:"837P/I NM109",description:"Parent group practice NPI when billing under a group"}
+]},
+{id:"FACILITY",name:"FACILITY",color:"#b45309",tagline:"Hospitals, ambulatory surgery centers, and institutional service locations",fields:[
+{num:1,name:"facility_id",type:"VARCHAR(20)",constraint:"PK",form:"Both",standard:"—",description:"Internal facility identifier"},
+{num:2,name:"facility_name",type:"VARCHAR(100)",constraint:"Required",form:"Both",standard:"837I NM103",description:"Facility name as registered with NPI database"},
+{num:3,name:"facility_npi",type:"VARCHAR(10)",constraint:"Required",form:"Both",standard:"837I NM109",description:"Facility Type 2 NPI"},
+{num:4,name:"ein",type:"VARCHAR(10)",constraint:"Required",form:"Both",standard:"837I REF EI",description:"Federal Tax ID for billing and payment"},
+{num:5,name:"facility_type_code",type:"VARCHAR(5)",constraint:"Required",form:"UB-04",standard:"837I TOB digit 1",description:"1=Hospital, 2=SNF, 3=Home Health, 4=Religious, 6=Intermediate Care, 7=Clinic"},
+{num:6,name:"bill_classification_code",type:"VARCHAR(2)",constraint:"Required",form:"UB-04",standard:"837I TOB digit 2",description:"1=Inpatient, 2=Inpatient Part B, 3=Outpatient, 4=Other, 7=Clinic, 8=Special"},
+{num:7,name:"cms_certification_number",type:"VARCHAR(10)",constraint:"Optional",form:"Both",standard:"—",description:"CMS Certification Number (CCN) — formerly Provider Number"},
+{num:8,name:"jcaho_accredited",type:"BOOLEAN",constraint:"Optional",form:"Both",standard:"—",description:"The Joint Commission accreditation status"},
+{num:9,name:"address_line1",type:"VARCHAR(100)",constraint:"Required",form:"Both",standard:"837I N3",description:"Physical service address"},
+{num:10,name:"city",type:"VARCHAR(50)",constraint:"Required",form:"Both",standard:"837I N4",description:"City"},
+{num:11,name:"state_code",type:"CHAR(2)",constraint:"Required",form:"Both",standard:"837I N4",description:"State"},
+{num:12,name:"zip_code",type:"VARCHAR(10)",constraint:"Required",form:"Both",standard:"837I N4",description:"ZIP code"},
+{num:13,name:"county_code",type:"VARCHAR(5)",constraint:"Optional",form:"Both",standard:"—",description:"FIPS county code — used for geographic rate determination"},
+{num:14,name:"contracted_status",type:"VARCHAR(20)",constraint:"Required",form:"Both",standard:"—",description:"Contracted / Non_Contracted / Preferred"},
+{num:15,name:"region",type:"VARCHAR(20)",constraint:"Optional",form:"Both",standard:"—",description:"Payer-defined market region for claims routing and reporting"},
+{num:16,name:"place_of_service_code",type:"VARCHAR(2)",constraint:"Required",form:"Both",standard:"837P CLM05",description:"Default Place of Service for services rendered here"},
+{num:17,name:"network_tier",type:"VARCHAR(10)",constraint:"Optional",form:"Both",standard:"—",description:"Tier 1 / Tier 2 / Tier 3 — drives tiered benefit application"},
+{num:18,name:"capitated_vendor_flag",type:"BOOLEAN",constraint:"Optional",form:"Both",standard:"—",description:"Indicates whether services from this facility are billed under capitation arrangement rather than fee-for-service"},
+{num:19,name:"quality_tier_rating",type:"VARCHAR(5)",constraint:"Optional",form:"Both",standard:"—",description:"Quality rating from NCQA/CMS — affects member benefit differentials"}
+]},
+{id:"PAYER_PLAN",name:"PAYER_PLAN",color:"#6d28d9",tagline:"Insurance plan configuration, benefits, and network rules",fields:[
+{num:1,name:"payer_id",type:"VARCHAR(20)",constraint:"PK",form:"Both",standard:"—",description:"Internal payer identifier"},
+{num:2,name:"payer_name",type:"VARCHAR(100)",constraint:"Required",form:"Both",standard:"837P/I Loop 2010BB NM103",description:"Official payer/insurer name"},
+{num:3,name:"payer_id_code",type:"VARCHAR(10)",constraint:"Required",form:"Both",standard:"837P/I NM109",description:"EDI payer ID used in electronic claims submission"},
+{num:4,name:"claim_filing_indicator",type:"VARCHAR(2)",constraint:"Required",form:"Both",standard:"837P/I SBR09",description:"CI=Commercial, MB=Medicare Part B, MA=Medicare Part A, MC=Medicaid, HM=HMO, BL=Blue Cross"},
+{num:5,name:"plan_id",type:"VARCHAR(20)",constraint:"Required",form:"Both",standard:"—",description:"Internal health plan identifier"},
+{num:6,name:"plan_name",type:"VARCHAR(100)",constraint:"Required",form:"Both",standard:"—",description:"Marketing name of the plan"},
+{num:7,name:"plan_type",type:"VARCHAR(10)",constraint:"Required",form:"Both",standard:"—",description:"HMO / PPO / EPO / POS / HDHP / PFFS / Special_Needs_Plan"},
+{num:8,name:"line_of_business_type",type:"VARCHAR(30)",constraint:"Required",form:"Both",standard:"—",description:"Commercial_Individual / Commercial_Group / Medicare_Advantage / Medicaid_Managed / CHIP / Tricare"},
+{num:9,name:"contract_id",type:"VARCHAR(20)",constraint:"FK",form:"Both",standard:"—",description:"Reference to provider/facility contract governing payment rates"},
+{num:10,name:"effective_date",type:"DATE",constraint:"Required",form:"Both",standard:"—",description:"Plan effective date"},
+{num:11,name:"termination_date",type:"DATE",constraint:"Optional",form:"Both",standard:"—",description:"Plan termination date — null if active"},
+{num:12,name:"deductible_individual",type:"DECIMAL(8,2)",constraint:"Required",form:"Both",standard:"—",description:"Annual individual deductible amount"},
+{num:13,name:"deductible_family",type:"DECIMAL(8,2)",constraint:"Required",form:"Both",standard:"—",description:"Annual family deductible amount"},
+{num:14,name:"oop_max_individual",type:"DECIMAL(8,2)",constraint:"Required",form:"Both",standard:"—",description:"Annual individual out-of-pocket maximum"},
+{num:15,name:"oop_max_family",type:"DECIMAL(8,2)",constraint:"Required",form:"Both",standard:"—",description:"Annual family out-of-pocket maximum"},
+{num:16,name:"copay_pcp",type:"DECIMAL(6,2)",constraint:"Optional",form:"Both",standard:"—",description:"PCP office visit copay"},
+{num:17,name:"copay_specialist",type:"DECIMAL(6,2)",constraint:"Optional",form:"Both",standard:"—",description:"Specialist visit copay"},
+{num:18,name:"copay_er",type:"DECIMAL(6,2)",constraint:"Optional",form:"Both",standard:"—",description:"Emergency room copay (often waived if admitted)"},
+{num:19,name:"copay_urgent_care",type:"DECIMAL(6,2)",constraint:"Optional",form:"Both",standard:"—",description:"Urgent care copay"},
+{num:20,name:"coinsurance_pct",type:"DECIMAL(5,2)",constraint:"Optional",form:"Both",standard:"—",description:"Member coinsurance percentage after deductible (e.g., 20.00 = 20%)"},
+{num:21,name:"cob_method",type:"VARCHAR(30)",constraint:"Required",form:"Both",standard:"—",description:"Standard / Non_Duplication / Maintenance_of_Benefits / Carve_Out"},
+{num:22,name:"coordination_order",type:"SMALLINT",constraint:"Optional",form:"Both",standard:"—",description:"1=Primary, 2=Secondary, 3=Tertiary — this plan's COB position"},
+{num:23,name:"pricing_methodology",type:"VARCHAR(30)",constraint:"Required",form:"Both",standard:"—",description:"Fee_Schedule / Percent_of_Billed / Percent_of_Medicare / Capitation / DRG / APG / RVU"},
+{num:24,name:"claims_mailing_address",type:"VARCHAR(200)",constraint:"Required",form:"Both",standard:"—",description:"Physical address for paper claim submission"},
+{num:25,name:"edi_submitter_id",type:"VARCHAR(15)",constraint:"Required",form:"Both",standard:"—",description:"EDI submitter ID for clearinghouse routing"},
+{num:26,name:"payer_contact_name",type:"VARCHAR(100)",constraint:"Optional",form:"Both",standard:"—",description:"Provider services contact name"},
+{num:27,name:"payer_phone",type:"VARCHAR(15)",constraint:"Optional",form:"Both",standard:"—",description:"Provider services phone number"},
+{num:28,name:"formulary_tiers",type:"SMALLINT",constraint:"Optional",form:"Both",standard:"NCPDP",description:"Number of pharmacy formulary tiers (typically 3–5)"}
+]},
+{id:"ELIGIBILITY",name:"ELIGIBILITY",color:"#0891b2",tagline:"Real-time and batch eligibility verification records",fields:[
+{num:1,name:"eligibility_id",type:"VARCHAR(20)",constraint:"PK",form:"Both",standard:"—",description:"Unique eligibility record identifier"},
+{num:2,name:"member_id",type:"VARCHAR(20)",constraint:"FK",form:"Both",standard:"—",description:"Member being verified"},
+{num:3,name:"plan_id",type:"VARCHAR(20)",constraint:"FK",form:"Both",standard:"—",description:"Plan checked for eligibility"},
+{num:4,name:"group_id",type:"VARCHAR(20)",constraint:"Required",form:"Both",standard:"270/271 GS02",description:"Employer group identifier"},
+{num:5,name:"coverage_type",type:"VARCHAR(30)",constraint:"Required",form:"Both",standard:"271 EB01",description:"Medical / Dental / Vision / Pharmacy / Mental_Health / Substance_Use / Long_Term_Care"},
+{num:6,name:"eligibility_status",type:"VARCHAR(20)",constraint:"Required",form:"Both",standard:"271 EB01",description:"Active / Inactive / COBRA / Grace_Period / Terminated"},
+{num:7,name:"coverage_start_date",type:"DATE",constraint:"Required",form:"Both",standard:"271 DTP",description:"Coverage effective start date"},
+{num:8,name:"coverage_end_date",type:"DATE",constraint:"Optional",form:"Both",standard:"271 DTP",description:"Coverage end date — null if currently active"},
+{num:9,name:"verification_date",type:"DATETIME",constraint:"Required",form:"Both",standard:"—",description:"Timestamp when eligibility was last verified"},
+{num:10,name:"verification_source",type:"VARCHAR(20)",constraint:"Required",form:"Both",standard:"—",description:"EDI_270_271 / Phone / Provider_Portal / Real_Time_API"},
+{num:11,name:"transaction_control_number",type:"VARCHAR(9)",constraint:"Optional",form:"Both",standard:"270 ST02",description:"270/271 transaction control number"},
+{num:12,name:"ded_individual_met",type:"DECIMAL(8,2)",constraint:"Optional",form:"Both",standard:"271 BEN",description:"Year-to-date individual deductible met amount"},
+{num:13,name:"ded_family_met",type:"DECIMAL(8,2)",constraint:"Optional",form:"Both",standard:"271 BEN",description:"Year-to-date family deductible met amount"},
+{num:14,name:"oop_individual_met",type:"DECIMAL(8,2)",constraint:"Optional",form:"Both",standard:"271 BEN",description:"Year-to-date individual out-of-pocket met"},
+{num:15,name:"oop_family_met",type:"DECIMAL(8,2)",constraint:"Optional",form:"Both",standard:"271 BEN",description:"Year-to-date family out-of-pocket met"},
+{num:16,name:"medicare_part_a_effective",type:"DATE",constraint:"Optional",form:"Both",standard:"271",description:"Medicare Part A effective date — for COB Medicare sequencing"},
+{num:17,name:"medicare_part_b_effective",type:"DATE",constraint:"Optional",form:"Both",standard:"271",description:"Medicare Part B effective date"},
+{num:18,name:"medicare_part_d_effective",type:"DATE",constraint:"Optional",form:"Both",standard:"271",description:"Medicare Part D (pharmacy) effective date"},
+{num:19,name:"medicaid_effective",type:"DATE",constraint:"Optional",form:"Both",standard:"271",description:"Medicaid coverage effective date — for dual-eligible claims"},
+{num:20,name:"response_code",type:"VARCHAR(5)",constraint:"Optional",form:"Both",standard:"271 AAA",description:"Reject reason if eligibility check failed: 15=No eligible beneficiary, 41=Assessment precluded"}
+]},
+{id:"AUTHORIZATION",name:"AUTHORIZATION",color:"#15803d",tagline:"Prior authorization and referral records for services requiring pre-approval",fields:[
+{num:1,name:"auth_id",type:"VARCHAR(20)",constraint:"PK",form:"Both",standard:"—",description:"Internal authorization identifier"},
+{num:2,name:"auth_number",type:"VARCHAR(30)",constraint:"Required",form:"Both",standard:"837P/I REF G1",description:"External authorization number — must be submitted on claim"},
+{num:3,name:"auth_type",type:"VARCHAR(30)",constraint:"Required",form:"Both",standard:"—",description:"Medical / Behavioral_Health / Pharmacy / DME / Home_Health / Skilled_Nursing / Inpatient_Admission"},
+{num:4,name:"member_id",type:"VARCHAR(20)",constraint:"FK",form:"Both",standard:"—",description:"Member this authorization covers"},
+{num:5,name:"requesting_provider_id",type:"VARCHAR(20)",constraint:"FK",form:"Both",standard:"—",description:"PCP or provider requesting the authorization"},
+{num:6,name:"servicing_provider_id",type:"VARCHAR(20)",constraint:"FK",form:"Both",standard:"—",description:"Provider approved to render the authorized service"},
+{num:7,name:"servicing_facility_id",type:"VARCHAR(20)",constraint:"FK",form:"Both",standard:"—",description:"Facility approved to render the service"},
+{num:8,name:"service_category",type:"VARCHAR(100)",constraint:"Required",form:"Both",standard:"—",description:"High-level clinical service category (e.g., Orthopedic Surgery, Imaging, Physical Therapy)"},
+{num:9,name:"request_date",type:"DATE",constraint:"Required",form:"Both",standard:"—",description:"Date authorization was requested"},
+{num:10,name:"determination_date",type:"DATE",constraint:"Optional",form:"Both",standard:"—",description:"Date determination was made (approved/denied)"},
+{num:11,name:"determination_deadline",type:"DATE",constraint:"Required",form:"Both",standard:"—",description:"URAC/NCQA turnaround: Standard=3 days, Urgent=72 hrs, Concurrent=1 day, Retro=30 days"},
+{num:12,name:"auth_status",type:"VARCHAR(20)",constraint:"Required",form:"Both",standard:"—",description:"Approved / Denied / Pending / Cancelled / Voided / Modified / Partial_Approval"},
+{num:13,name:"ip_op_indicator",type:"VARCHAR(2)",constraint:"Required",form:"Both",standard:"—",description:"IP=Inpatient, OP=Outpatient, ER=Emergency, OS=Observation"},
+{num:14,name:"urgency_type",type:"VARCHAR(10)",constraint:"Required",form:"Both",standard:"—",description:"Standard / Urgent / Emergent / Concurrent / Retrospective"},
+{num:15,name:"service_from_date",type:"DATE",constraint:"Required",form:"Both",standard:"—",description:"Authorization valid from date"},
+{num:16,name:"service_to_date",type:"DATE",constraint:"Required",form:"Both",standard:"—",description:"Authorization valid through date"},
+{num:17,name:"authorized_cpt_codes",type:"VARCHAR[]",constraint:"Optional",form:"Both",standard:"—",description:"Array of CPT codes covered under this auth"},
+{num:18,name:"authorized_revenue_codes",type:"VARCHAR[]",constraint:"Optional",form:"UB-04",standard:"—",description:"Revenue codes covered (institutional)"},
+{num:19,name:"authorized_units",type:"DECIMAL(8,2)",constraint:"Required",form:"Both",standard:"—",description:"Total authorized units (visits, days, sessions, units)"},
+{num:20,name:"authorized_units_type",type:"VARCHAR(10)",constraint:"Required",form:"Both",standard:"—",description:"Visits / Days / Units / Sessions / Hours"},
+{num:21,name:"used_units",type:"DECIMAL(8,2)",constraint:"Optional",form:"Both",standard:"—",description:"Units consumed against this authorization to date"},
+{num:22,name:"remaining_units",type:"DECIMAL(8,2)",constraint:"Optional",form:"Both",standard:"—",description:"Computed: authorized_units minus used_units"},
+{num:23,name:"denial_reason_code",type:"VARCHAR(10)",constraint:"Optional",form:"Both",standard:"—",description:"Standard denial reason (e.g., not_medically_necessary, experimental, benefit_exclusion)"},
+{num:24,name:"denial_reason_text",type:"VARCHAR(500)",constraint:"Optional",form:"Both",standard:"—",description:"Plain-language denial explanation for member/provider communication"},
+{num:25,name:"clinical_criteria_used",type:"VARCHAR(30)",constraint:"Optional",form:"Both",standard:"—",description:"InterQual / MCG_Guidelines / NCCN / Custom_Policy"},
+{num:26,name:"reviewer_id",type:"VARCHAR(20)",constraint:"Optional",form:"Both",standard:"—",description:"Clinical reviewer or medical director who made determination"},
+{num:27,name:"peer_to_peer_available",type:"BOOLEAN",constraint:"Optional",form:"Both",standard:"—",description:"Whether peer-to-peer discussion with clinical reviewer was offered"},
+{num:28,name:"peer_to_peer_requested",type:"BOOLEAN",constraint:"Optional",form:"Both",standard:"—",description:"Whether provider requested peer-to-peer discussion"},
+{num:29,name:"appeal_status",type:"VARCHAR(20)",constraint:"Optional",form:"Both",standard:"—",description:"Not_Appealed / First_Level_Pending / Second_Level_Pending / External_IRO / Overturned / Upheld"},
+{num:30,name:"managed_by_kppa_flag",type:"BOOLEAN",constraint:"Optional",form:"Both",standard:"—",description:"Indicates whether the authorization is managed by an internal physician advisor unit or an external utilization management vendor"},
+{num:31,name:"note_text",type:"VARCHAR(2000)",constraint:"Optional",form:"Both",standard:"—",description:"Clinical documentation notes attached to the authorization"},
+{num:32,name:"icd_codes",type:"VARCHAR[]",constraint:"Optional",form:"Both",standard:"—",description:"Diagnosis codes supporting medical necessity of the authorization"}
+]},
+{id:"ADJUDICATION",name:"ADJUDICATION",color:"#be185d",tagline:"The final payment determination — the heart of claims processing",fields:[
+{num:1,name:"adjudication_id",type:"VARCHAR(20)",constraint:"PK",form:"Both",standard:"—",description:"Unique adjudication record identifier"},
+{num:2,name:"claim_id",type:"VARCHAR(30)",constraint:"FK",form:"Both",standard:"—",description:"Claim being adjudicated"},
+{num:3,name:"adjudication_run_id",type:"VARCHAR(20)",constraint:"Optional",form:"Both",standard:"—",description:"Batch adjudication run identifier — useful for reprocessing and reconciliation"},
+{num:4,name:"adjudication_date",type:"DATE",constraint:"Required",form:"Both",standard:"—",description:"Date adjudication decision was finalized"},
+{num:5,name:"adjudicator_type",type:"VARCHAR(20)",constraint:"Required",form:"Both",standard:"—",description:"Auto (system) / Manual (examiner) / AI_Assisted / Batch"},
+{num:6,name:"adjudicator_id",type:"VARCHAR(20)",constraint:"Optional",form:"Both",standard:"—",description:"User ID or system process ID that adjudicated"},
+{num:7,name:"disposition",type:"VARCHAR(20)",constraint:"Required",form:"Both",standard:"—",description:"Paid / Denied / Partial_Pay / Pended / Void / Adjusted / Suspended"},
+{num:8,name:"primary_denial_code",type:"VARCHAR(10)",constraint:"Optional",form:"Both",standard:"—",description:"Leading denial reason code (payer-specific or ANSI standard)"},
+{num:9,name:"denial_reason_text",type:"VARCHAR(500)",constraint:"Optional",form:"Both",standard:"—",description:"Plain-language EOB denial explanation required for member and provider"},
+{num:10,name:"denial_category",type:"VARCHAR(30)",constraint:"Optional",form:"Both",standard:"—",description:"Authorization / Eligibility / Medical_Necessity / Billing_Error / Duplicate / COB / Timely_Filing"},
+{num:11,name:"allowed_amount",type:"DECIMAL(10,2)",constraint:"Optional",form:"Both",standard:"835 CLP",description:"Total contractually allowed amount"},
+{num:12,name:"paid_amount",type:"DECIMAL(10,2)",constraint:"Optional",form:"Both",standard:"835 CLP",description:"Net payment to provider after all adjustments"},
+{num:13,name:"member_liability",type:"DECIMAL(10,2)",constraint:"Optional",form:"Both",standard:"835",description:"Total member responsibility"},
+{num:14,name:"deductible_applied",type:"DECIMAL(10,2)",constraint:"Optional",form:"Both",standard:"835 CAS",description:"Amount applied to deductible accumulator"},
+{num:15,name:"copay_applied",type:"DECIMAL(10,2)",constraint:"Optional",form:"Both",standard:"835 CAS",description:"Copay collected or patient responsibility"},
+{num:16,name:"coinsurance_applied",type:"DECIMAL(10,2)",constraint:"Optional",form:"Both",standard:"835 CAS",description:"Coinsurance calculated and applied"},
+{num:17,name:"cob_other_insurance_paid",type:"DECIMAL(10,2)",constraint:"Optional",form:"Both",standard:"835",description:"Amount paid by primary payer (for secondary claims)"},
+{num:18,name:"non_covered_amount",type:"DECIMAL(10,2)",constraint:"Optional",form:"Both",standard:"835",description:"Amount not covered under the benefit plan"},
+{num:19,name:"contractual_adjustment",type:"DECIMAL(10,2)",constraint:"Optional",form:"Both",standard:"835 CAS CO",description:"Write-off per contracted rate (the contractual obligation)"},
+{num:20,name:"interest_penalty",type:"DECIMAL(8,2)",constraint:"Optional",form:"Both",standard:"—",description:"Prompt pay interest penalty if claim paid late per state law"},
+{num:21,name:"remittance_id",type:"VARCHAR(20)",constraint:"FK",form:"Both",standard:"—",description:"Reference to ERA/835 remittance advice"},
+{num:22,name:"eob_generated",type:"BOOLEAN",constraint:"Required",form:"Both",standard:"—",description:"Whether Explanation of Benefits was generated for member"},
+{num:23,name:"provider_eob_generated",type:"BOOLEAN",constraint:"Required",form:"Both",standard:"—",description:"Whether provider remittance advice (ERA) was generated"},
+{num:24,name:"timely_filing_review_date",type:"DATE",constraint:"Optional",form:"Both",standard:"—",description:"Outer limit for timely filing — typically 365 days from DOS"},
+{num:25,name:"appeal_deadline",type:"DATE",constraint:"Optional",form:"Both",standard:"—",description:"Provider appeal deadline (typically 180 days from remittance)"},
+{num:26,name:"retroactive_flag",type:"BOOLEAN",constraint:"Optional",form:"Both",standard:"—",description:"Whether this adjudication is retroactive (e.g., eligibility retroactively changed)"}
+]},
+{id:"COORDINATION_OF_BENEFITS",name:"COORDINATION_OF_BENEFITS",color:"#d97706",tagline:"Multi-payer coordination — ensures correct payment sequencing",fields:[
+{num:1,name:"cob_id",type:"VARCHAR(20)",constraint:"PK",form:"Both",standard:"—",description:"Unique COB record identifier"},
+{num:2,name:"member_id",type:"VARCHAR(20)",constraint:"FK",form:"Both",standard:"—",description:"Member with multiple active coverages"},
+{num:3,name:"cob_sequence",type:"SMALLINT",constraint:"Required",form:"Both",standard:"837P/I SBR01",description:"1=Primary, 2=Secondary, 3=Tertiary — payment responsibility order"},
+{num:4,name:"payer_id",type:"VARCHAR(20)",constraint:"FK",form:"Both",standard:"—",description:"The payer at this COB sequence level"},
+{num:5,name:"policy_number",type:"VARCHAR(30)",constraint:"Required",form:"Both",standard:"837P/I REF 1L",description:"Policy/member ID with the other payer"},
+{num:6,name:"group_number",type:"VARCHAR(20)",constraint:"Optional",form:"Both",standard:"837P/I SBR03",description:"Group number with the other payer"},
+{num:7,name:"subscriber_name",type:"VARCHAR(100)",constraint:"Required",form:"Both",standard:"837P/I NM103/104",description:"Name of the subscriber with the other payer"},
+{num:8,name:"subscriber_dob",type:"DATE",constraint:"Optional",form:"Both",standard:"270/271",description:"Subscriber date of birth — used to break ties in COB order-of-benefits rules"},
+{num:9,name:"subscriber_relationship",type:"VARCHAR(20)",constraint:"Required",form:"Both",standard:"837P/I SBR02",description:"Self / Spouse / Child / Other — relationship to member"},
+{num:10,name:"cob_type",type:"VARCHAR(30)",constraint:"Required",form:"Both",standard:"—",description:"Standard / Non_Duplication / Maintenance_of_Benefits / Carve_Out"},
+{num:11,name:"order_of_benefits_rule",type:"VARCHAR(30)",constraint:"Required",form:"Both",standard:"—",description:"Birthday_Rule / Gender_Rule / NAIC_Coordination / Medicare_Secondary_Payer"},
+{num:12,name:"msp_type",type:"VARCHAR(50)",constraint:"Optional",form:"Both",standard:"—",description:"MSP situation: Working_Aged / ESRD / Disability / No_Fault / Workers_Comp / Liability / VA"},
+{num:13,name:"msp_effective_date",type:"DATE",constraint:"Optional",form:"Both",standard:"—",description:"Date Medicare became secondary payer"},
+{num:14,name:"cob_status",type:"VARCHAR(20)",constraint:"Required",form:"Both",standard:"—",description:"Verified / Pending / Denied / No_Other_Coverage / Unresolvable"},
+{num:15,name:"verification_method",type:"VARCHAR(30)",constraint:"Required",form:"Both",standard:"—",description:"EDI_270_271 / Phone_Verbal / Written_Documentation / Member_Self_Report"},
+{num:16,name:"verification_date",type:"DATE",constraint:"Required",form:"Both",standard:"—",description:"Date COB information was last verified"},
+{num:17,name:"primary_paid_amount",type:"DECIMAL(10,2)",constraint:"Optional",form:"Both",standard:"837P/I AMT",description:"Amount paid by the primary payer — needed to calculate secondary liability"},
+{num:18,name:"primary_allowed_amount",type:"DECIMAL(10,2)",constraint:"Optional",form:"Both",standard:"837P/I AMT",description:"Primary payer's allowed amount"},
+{num:19,name:"crossover_claim_flag",type:"BOOLEAN",constraint:"Optional",form:"Both",standard:"—",description:"Medicare auto-crossover claim — CMS sends directly to secondary payer"},
+{num:20,name:"medicare_summary_notice_on_file",type:"BOOLEAN",constraint:"Optional",form:"Both",standard:"—",description:"Whether Medicare Summary Notice/EOB is on file to support secondary adjudication"}
+]},
+{id:"REMITTANCE",name:"REMITTANCE",color:"#374151",tagline:"Electronic Remittance Advice (ERA/835) — payment and explanation transaction",fields:[
+{num:1,name:"remittance_id",type:"VARCHAR(20)",constraint:"PK",form:"Both",standard:"835",description:"Unique ERA/835 transaction identifier"},
+{num:2,name:"payer_id",type:"VARCHAR(20)",constraint:"FK",form:"Both",standard:"835 BPR",description:"Payer issuing the payment"},
+{num:3,name:"payee_npi",type:"VARCHAR(10)",constraint:"Required",form:"Both",standard:"835 REF",description:"NPI of provider/facility receiving payment"},
+{num:4,name:"payee_ein",type:"VARCHAR(10)",constraint:"Required",form:"Both",standard:"835 REF",description:"EIN of entity receiving payment"},
+{num:5,name:"payee_name",type:"VARCHAR(100)",constraint:"Required",form:"Both",standard:"835 N1",description:"Name of the payee"},
+{num:6,name:"transaction_date",type:"DATE",constraint:"Required",form:"Both",standard:"835 BPR09",description:"Date ERA was generated"},
+{num:7,name:"payment_date",type:"DATE",constraint:"Required",form:"Both",standard:"835 BPR16",description:"Effective date of payment (check date or ACH effective date)"},
+{num:8,name:"payment_amount",type:"DECIMAL(12,2)",constraint:"Required",form:"Both",standard:"835 BPR02",description:"Total payment amount covering all claims in this ERA"},
+{num:9,name:"payment_method",type:"VARCHAR(5)",constraint:"Required",form:"Both",standard:"835 BPR01/04",description:"CHK=Check, ACH=Electronic, NON=Non-payment advisory, FWT=Fed Wire"},
+{num:10,name:"check_eft_number",type:"VARCHAR(20)",constraint:"Required",form:"Both",standard:"835 BPR03",description:"Check number or EFT trace number"},
+{num:11,name:"eft_effective_date",type:"DATE",constraint:"Optional",form:"Both",standard:"835",description:"ACH effective date — when funds clear provider's bank"},
+{num:12,name:"financial_institution_routing",type:"VARCHAR(9)",constraint:"Optional",form:"Both",standard:"835 REF",description:"9-digit ABA routing number for ACH transactions"},
+{num:13,name:"total_claim_count",type:"INTEGER",constraint:"Required",form:"Both",standard:"835 PLB",description:"Number of claims included in this remittance"},
+{num:14,name:"functional_group_id",type:"VARCHAR(9)",constraint:"Optional",form:"Both",standard:"835 GS06",description:"EDI functional group control number"},
+{num:15,name:"interchange_control_number",type:"VARCHAR(9)",constraint:"Optional",form:"Both",standard:"835 ISA13",description:"EDI interchange control number"}
+]},
+{id:"CLAIM_SUSPEND",name:"CLAIM_SUSPEND",color:"#7c3aed",tagline:"Claim suspension and hold-code resolution workflow tracking",fields:[
+{num:1,name:"hold_id",type:"VARCHAR(20)",constraint:"PK",form:"Both",standard:"—",description:"Unique hold/suspend record identifier"},
+{num:2,name:"claim_id",type:"VARCHAR(30)",constraint:"FK",form:"Both",standard:"—",description:"Claim this hold applies to"},
+{num:3,name:"hold_code",type:"VARCHAR(20)",constraint:"Required",form:"Both",standard:"—",description:"System or DLP-defined hold code (e.g., AUH12, PRP10, DUP01, CLH130, BED03)"},
+{num:4,name:"hold_category",type:"VARCHAR(30)",constraint:"Required",form:"Both",standard:"—",description:"Authorization / Pricing / Duplicate / COB / Eligibility / Medical_Necessity / Documentation"},
+{num:5,name:"hold_description",type:"VARCHAR(300)",constraint:"Required",form:"Both",standard:"—",description:"Plain-language explanation of why the claim is pended"},
+{num:6,name:"hold_source",type:"VARCHAR(20)",constraint:"Required",form:"Both",standard:"—",description:"Auto (rules engine) / Manual (examiner) / DLP (AI agent)"},
+{num:7,name:"hold_date",type:"DATE",constraint:"Required",form:"Both",standard:"—",description:"Date the hold was placed"},
+{num:8,name:"hold_expiry_date",type:"DATE",constraint:"Optional",form:"Both",standard:"—",description:"Auto-release date if not manually resolved"},
+{num:9,name:"sla_due_date",type:"DATE",constraint:"Required",form:"Both",standard:"—",description:"Regulatory/contractual deadline for resolution"},
+{num:10,name:"sla_category",type:"VARCHAR(20)",constraint:"Required",form:"Both",standard:"—",description:"Standard (30 days) / Urgent (72 hours) / Clean_Claim (15 days) / Medicare (30 days)"},
+{num:11,name:"priority_score",type:"SMALLINT",constraint:"Optional",form:"Both",standard:"—",description:"Urgency scoring 1-100 based on dollar amount, LOB, claim age"},
+{num:12,name:"assigned_queue",type:"VARCHAR(50)",constraint:"Required",form:"Both",standard:"—",description:"Routing queue: auth_review / pricing_review / cob_specialist / dup_review / medical_review"},
+{num:13,name:"assigned_examiner_id",type:"VARCHAR(20)",constraint:"FK",form:"Both",standard:"—",description:"Examiner assigned to resolve this hold"},
+{num:14,name:"resolution_date",type:"DATE",constraint:"Optional",form:"Both",standard:"—",description:"Date hold was resolved"},
+{num:15,name:"resolution_action",type:"VARCHAR(30)",constraint:"Optional",form:"Both",standard:"—",description:"Linked / Denied / Overridden / Routed / Auto_Released / Voided"},
+{num:16,name:"resolution_code",type:"VARCHAR(20)",constraint:"Optional",form:"Both",standard:"—",description:"Specific resolution code (e.g., AUD01, AUD02, AUTH_LINKED)"},
+{num:17,name:"resolution_note",type:"VARCHAR(500)",constraint:"Optional",form:"Both",standard:"—",description:"Examiner notes explaining the resolution decision"},
+{num:18,name:"ai_recommendation",type:"VARCHAR(30)",constraint:"Optional",form:"Both",standard:"—",description:"AI agent recommendation: Link / Deny / Route / Override / Escalate"},
+{num:19,name:"ai_confidence",type:"VARCHAR(10)",constraint:"Optional",form:"Both",standard:"—",description:"AI confidence score: High / Medium / Low"},
+{num:20,name:"examiner_override_flag",type:"BOOLEAN",constraint:"Optional",form:"Both",standard:"—",description:"Whether examiner overrode the AI recommendation"}
+]},
+{id:"APPEAL_GRIEVANCE",name:"APPEAL_GRIEVANCE",color:"#dc2626",tagline:"Tracks provider and member appeals — strict regulatory timelines apply",fields:[
+{num:1,name:"appeal_id",type:"VARCHAR(20)",constraint:"PK",form:"Both",standard:"—",description:"Unique appeal record identifier"},
+{num:2,name:"claim_id",type:"VARCHAR(30)",constraint:"FK",form:"Both",standard:"—",description:"Claim being appealed"},
+{num:3,name:"adjudication_id",type:"VARCHAR(20)",constraint:"FK",form:"Both",standard:"—",description:"Specific adjudication decision being contested"},
+{num:4,name:"appeal_type",type:"VARCHAR(20)",constraint:"Required",form:"Both",standard:"—",description:"Provider_Reconsideration / Provider_Appeal / Member_Appeal / Grievance / External_Review"},
+{num:5,name:"appeal_level",type:"VARCHAR(30)",constraint:"Required",form:"Both",standard:"—",description:"First_Level / Second_Level / External_IRO / State_DOI / Federal_Arbitration"},
+{num:6,name:"appellant_type",type:"VARCHAR(10)",constraint:"Required",form:"Both",standard:"—",description:"Provider / Member / Authorized_Representative / Attorney"},
+{num:7,name:"appellant_id",type:"VARCHAR(20)",constraint:"Required",form:"Both",standard:"—",description:"ID of provider or member filing the appeal"},
+{num:8,name:"submission_date",type:"DATE",constraint:"Required",form:"Both",standard:"—",description:"Date appeal was received"},
+{num:9,name:"due_date",type:"DATE",constraint:"Required",form:"Both",standard:"—",description:"Regulatory deadline: Provider=60 days, Urgent=72hrs, External=45 days, Standard=60 days"},
+{num:10,name:"resolution_date",type:"DATE",constraint:"Optional",form:"Both",standard:"—",description:"Date appeal was resolved"},
+{num:11,name:"resolution_decision",type:"VARCHAR(30)",constraint:"Optional",form:"Both",standard:"—",description:"Upheld / Overturned / Partially_Overturned / Withdrawn / Dismissed"},
+{num:12,name:"resolution_reason",type:"VARCHAR(500)",constraint:"Optional",form:"Both",standard:"—",description:"Explanation of appeal resolution"},
+{num:13,name:"original_denial_code",type:"VARCHAR(20)",constraint:"Required",form:"Both",standard:"—",description:"Denial code being contested"},
+{num:14,name:"appeal_reason",type:"VARCHAR(500)",constraint:"Required",form:"Both",standard:"—",description:"Appellant's stated reason for the appeal"},
+{num:15,name:"reviewer_id",type:"VARCHAR(20)",constraint:"Optional",form:"Both",standard:"—",description:"Internal reviewer assigned"},
+{num:16,name:"iro_organization",type:"VARCHAR(100)",constraint:"Optional",form:"Both",standard:"—",description:"External IRO name (for external reviews under ACA)"},
+{num:17,name:"iro_decision_date",type:"DATE",constraint:"Optional",form:"Both",standard:"—",description:"IRO determination date"},
+{num:18,name:"regulatory_basis",type:"VARCHAR(50)",constraint:"Optional",form:"Both",standard:"—",description:"ACA / ERISA / State_Insurance_Law / Medicare_MSN / Medicaid_Fair_Hearing"},
+{num:19,name:"payment_adjustment_amount",type:"DECIMAL(10,2)",constraint:"Optional",form:"Both",standard:"—",description:"Amount to be paid or recovered as result of appeal decision"},
+{num:20,name:"precedent_flag",type:"BOOLEAN",constraint:"Optional",form:"Both",standard:"—",description:"Whether this appeal sets a clinical/policy precedent for future similar claims"}
+]},
+{id:"AUDIT_TRAIL",name:"AUDIT_TRAIL",color:"#0f172a",tagline:"Immutable chronological log of every action on every entity",fields:[
+{num:1,name:"audit_id",type:"VARCHAR(30)",constraint:"PK",form:"Both",standard:"—",description:"Unique audit entry (UUID — immutable once created)"},
+{num:2,name:"entity_type",type:"VARCHAR(30)",constraint:"Required",form:"Both",standard:"—",description:"CLAIM / CLAIM_LINE / MEMBER / AUTH / COB / ADJUDICATION / PAYMENT / APPEAL"},
+{num:3,name:"entity_id",type:"VARCHAR(30)",constraint:"Required",form:"Both",standard:"—",description:"ID of the specific record that was acted upon"},
+{num:4,name:"claim_id",type:"VARCHAR(30)",constraint:"FK",form:"Both",standard:"—",description:"Associated claim (for quick claim-level audit queries)"},
+{num:5,name:"action_type",type:"VARCHAR(30)",constraint:"Required",form:"Both",standard:"—",description:"Created / Updated / Held / Released / Adjudicated / Denied / Paid / Appealed / Voided / Reprocessed"},
+{num:6,name:"action_timestamp",type:"TIMESTAMP",constraint:"Required",form:"Both",standard:"—",description:"UTC timestamp of the action — never editable"},
+{num:7,name:"actor_type",type:"VARCHAR(20)",constraint:"Required",form:"Both",standard:"—",description:"System_Auto / Examiner / AI_Agent / Batch_Process / External_API / EDI"},
+{num:8,name:"actor_id",type:"VARCHAR(50)",constraint:"Required",form:"Both",standard:"—",description:"User ID, agent name, or system process identifier"},
+{num:9,name:"session_id",type:"VARCHAR(40)",constraint:"Optional",form:"Both",standard:"—",description:"UI session or API request ID for traceability"},
+{num:10,name:"before_value",type:"JSONB",constraint:"Optional",form:"Both",standard:"—",description:"Complete field-level state of the record before the action"},
+{num:11,name:"after_value",type:"JSONB",constraint:"Optional",form:"Both",standard:"—",description:"Complete field-level state of the record after the action"},
+{num:12,name:"changed_fields",type:"VARCHAR[]",constraint:"Optional",form:"Both",standard:"—",description:"Array of field names that changed — enables efficient diff queries"},
+{num:13,name:"change_reason_code",type:"VARCHAR(20)",constraint:"Optional",form:"Both",standard:"—",description:"Coded reason for the change (e.g., PROVIDER_REQUEST, SYSTEM_CORRECTION, COB_ADJUSTMENT)"},
+{num:14,name:"change_summary_text",type:"VARCHAR(500)",constraint:"Optional",form:"Both",standard:"—",description:"Human-readable or AI-generated summary of what changed and why"},
+{num:15,name:"risk_level",type:"VARCHAR(10)",constraint:"Optional",form:"Both",standard:"—",description:"Low / Medium / High — AI-assessed risk of this change on downstream outcomes"},
+{num:16,name:"ip_address",type:"VARCHAR(45)",constraint:"Optional",form:"Both",standard:"—",description:"Originating IP address for user actions (IPv4 or IPv6)"},
+{num:17,name:"compliance_flag",type:"BOOLEAN",constraint:"Optional",form:"Both",standard:"—",description:"Whether this action is subject to regulatory audit (HIPAA, SOX, state insurance)"}
+]},
+{id:"ENCOUNTER",name:"ENCOUNTER",color:"#0369a1",tagline:"UB-04 institutional encounter — admission, discharge, and DRG assignment",fields:[
+{num:1,name:"encounter_id",type:"VARCHAR(20)",constraint:"PK",form:"UB-04",standard:"—",description:"Unique inpatient encounter identifier"},
+{num:2,name:"claim_id",type:"VARCHAR(30)",constraint:"FK",form:"UB-04",standard:"—",description:"Associated UB-04 claim"},
+{num:3,name:"type_of_bill",type:"VARCHAR(4)",constraint:"Required",form:"UB-04",standard:"837I CLM05",description:"3-4 digit TOB: 111=Hospital Inpatient (admit through discharge), 131=Hospital Outpatient, 641=Home Health"},
+{num:4,name:"admission_date",type:"DATE",constraint:"Required",form:"UB-04",standard:"837I DTP435",description:"Date patient was admitted — drives DRG and length of stay calculations"},
+{num:5,name:"admission_hour",type:"SMALLINT",constraint:"Optional",form:"UB-04",standard:"837I",description:"Hour of admission (0-23) — used for observation vs. inpatient determination"},
+{num:6,name:"admission_type_code",type:"CHAR(1)",constraint:"Required",form:"UB-04",standard:"837I CLM13-1",description:"1=Elective, 2=Urgent, 3=Emergency, 4=Newborn, 5=Trauma, 9=Information_Not_Available"},
+{num:7,name:"admission_source_code",type:"CHAR(1)",constraint:"Required",form:"UB-04",standard:"837I CLM13-2",description:"1=Non-health facility, 4=Transfer from hospital, 5=Transfer from SNF, 7=ER"},
+{num:8,name:"discharge_date",type:"DATE",constraint:"Required",form:"UB-04",standard:"837I DTP096",description:"Date patient was discharged — required for length of stay"},
+{num:9,name:"discharge_hour",type:"SMALLINT",constraint:"Optional",form:"UB-04",standard:"837I",description:"Hour of discharge (0-23)"},
+{num:10,name:"patient_status_code",type:"VARCHAR(2)",constraint:"Required",form:"UB-04",standard:"837I CL101",description:"01=Home, 02=Short Term Hosp, 03=SNF, 20=Expired, 30=Still Patient, 43=Federal Hospital"},
+{num:11,name:"length_of_stay",type:"SMALLINT",constraint:"Optional",form:"UB-04",standard:"—",description:"Computed: discharge_date minus admission_date in days"},
+{num:12,name:"drg_code",type:"VARCHAR(5)",constraint:"Required",form:"UB-04",standard:"837I HI DR",description:"MS-DRG code (CMS-assigned Diagnosis Related Group): drives inpatient payment"},
+{num:13,name:"drg_version",type:"VARCHAR(5)",constraint:"Optional",form:"UB-04",standard:"—",description:"MS-DRG version year (e.g., V41 for FY2024)"},
+{num:14,name:"drg_mdc",type:"VARCHAR(3)",constraint:"Optional",form:"UB-04",standard:"—",description:"Major Diagnostic Category (0-25) — the DRG parent grouping"},
+{num:15,name:"drg_weight",type:"DECIMAL(6,4)",constraint:"Optional",form:"UB-04",standard:"—",description:"Relative weight assigned to this DRG — multiplied by base rate for payment"},
+{num:16,name:"drg_severity",type:"CHAR(1)",constraint:"Optional",form:"UB-04",standard:"—",description:"CC/MCC modifier: 1=No CC, 2=CC, 3=MCC — comorbidity/complication severity"},
+{num:17,name:"drg_payment_rate",type:"DECIMAL(10,2)",constraint:"Optional",form:"UB-04",standard:"—",description:"Calculated DRG payment: weight × base_rate × geographic_adjustment"},
+{num:18,name:"condition_codes",type:"VARCHAR(2)[]",constraint:"Optional",form:"UB-04",standard:"837I HI BG",description:"UB-04 condition codes (01-99, A0-Z9): indicate special conditions affecting billing"},
+{num:19,name:"occurrence_codes",type:"VARCHAR(2)[]",constraint:"Optional",form:"UB-04",standard:"837I HI TU",description:"UB-04 occurrence codes with dates: A1=Auto accident, A2=Employment accident, 18=Date of retirement"},
+{num:20,name:"value_codes",type:"VARCHAR(2)[]",constraint:"Optional",form:"UB-04",standard:"837I HI BE",description:"UB-04 value codes with amounts: 80=Covered days, 81=Non-covered days, A1=Deductible payer A"},
+{num:21,name:"span_codes",type:"VARCHAR(2)[]",constraint:"Optional",form:"UB-04",standard:"837I HI XI",description:"UB-04 span codes with from/through dates: 70=Qualifying stay dates for SNF"},
+{num:22,name:"outlier_payment",type:"DECIMAL(10,2)",constraint:"Optional",form:"UB-04",standard:"—",description:"Additional payment for cost outliers — triggered when cost exceeds DRG threshold significantly"},
+{num:23,name:"readmission_flag",type:"BOOLEAN",constraint:"Optional",form:"UB-04",standard:"—",description:"Whether this is a potentially preventable readmission within 30 days"}
+]}
+];
+
+const STANDARDS_DATA=[
+{icon:"📄",name:"837P",full:"Professional Claims Transaction",desc:"The HIPAA-mandated electronic transaction for submitting professional (physician) claims. Replaces the paper CMS-1500. Submitted by physicians, physician groups, outpatient clinics, labs, and therapy providers.",use:"Used for all CMS-1500 equivalent submissions; required for Medicare, Medicaid, and most commercial payers"},
+{icon:"🏥",name:"837I",full:"Institutional Claims Transaction",desc:"The HIPAA-mandated electronic transaction for submitting institutional claims. Replaces the paper UB-04. Used by hospitals, skilled nursing facilities, home health agencies, and other facility providers.",use:"Required for inpatient admissions, hospital outpatient, SNF, home health, and hospice claims"},
+{icon:"💳",name:"835",full:"Health Care Claim Payment/Advice (ERA)",desc:"The Electronic Remittance Advice — the payer's response to a paid or denied claim. Contains payment amounts, adjustment reason codes, remark codes, and claim-level detail. Enables auto-posting.",use:"Drives payment posting, denial management, accounts receivable, and EOB generation for members"},
+{icon:"✅",name:"270/271",full:"Eligibility Inquiry and Response",desc:"Real-time HIPAA transaction for verifying member eligibility and benefits. 270 is the inquiry sent by the provider/payer; 271 is the response. Returns coverage dates, deductibles, copays, and benefit limitations.",use:"Front-end eligibility checks before service, pre-adjudication verification, point-of-service collection"},
+{icon:"📋",name:"277",full:"Health Care Claim Status",desc:"The payer's acknowledgment and status response to a submitted claim. Indicates whether a claim was accepted, rejected, or is pending. The 277CA (Claim Acknowledgment) is returned immediately upon receipt.",use:"Claim tracking, denial early warning, clearinghouse acknowledgment, SLA monitoring"},
+{icon:"💊",name:"NCPDP",full:"National Council for Prescription Drug Programs",desc:"The pharmacy-specific billing standard for retail and mail-order pharmacy claims. Separate from ASC X12; uses the NCPDP Telecommunication Standard (D.0) and SCRIPT standard for e-prescribing.",use:"Real-time pharmacy point-of-sale adjudication, formulary checking, drug utilization review"}
+];
+
+// KP PoC field usage — maps entity ID → Set of field names used in the KP Claims Advisor PoC
+// Source: claims.csv, authorizations.csv, auth_exception_list.csv, providers.csv + mock_systems.py
+const POC_FIELDS={
+  MEMBER:new Set(["member_id","last_name","first_name","date_of_birth","group_number"]),
+  CLAIM_HEADER:new Set(["claim_id","claim_number","form_type_code","service_from_date","service_to_date","total_billed_amount","member_id","billing_provider_id","facility_id","place_of_service_code","line_of_business_code","group_number","informational_codes","suspend_codes"]),
+  CLAIM_LINE:new Set(["claim_id","cpt_code","revenue_code","units_of_service","billed_amount"]),
+  DIAGNOSIS:new Set([]),
+  PROVIDER:new Set(["provider_id","npi","ein","provider_name","specialty_code","contracted_status","network_status","state_code"]),
+  FACILITY:new Set(["facility_id","facility_name","ein","zip_code","contracted_status","region","place_of_service_code","capitated_vendor_flag"]),
+  PAYER_PLAN:new Set(["line_of_business_type"]),
+  ELIGIBILITY:new Set([]),
+  AUTHORIZATION:new Set(["auth_id","auth_number","member_id","servicing_facility_id","servicing_provider_id","service_category","auth_status","ip_op_indicator","service_from_date","service_to_date","authorized_cpt_codes","authorized_units","remaining_units","managed_by_kppa_flag","note_text"]),
+  ADJUDICATION:new Set([]),
+  COORDINATION_OF_BENEFITS:new Set([]),
+  REMITTANCE:new Set([]),
+  CLAIM_SUSPEND:new Set(["claim_id","hold_code","hold_category","hold_source"]),
+  APPEAL_GRIEVANCE:new Set([]),
+  AUDIT_TRAIL:new Set([]),
+  ENCOUNTER:new Set([])
+};
+
+// STATE
+let selectedId="CLAIM_HEADER";
+let constraintFilter="all";
+let formFilter="all";
+let pocFilter="all";
+
+// INIT
+function init(){
+  buildNavPills();
+  buildStatChips();
+  buildEntityList();
+  buildERD();
+  buildStandards();
+  selectEntity("CLAIM_HEADER");
+}
+
+function buildNavPills(){
+  const abbrevs={MEMBER:"MEMBER",CLAIM_HEADER:"CLAIM_HDR",CLAIM_LINE:"CLAIM_LINE",DIAGNOSIS:"DX",PROVIDER:"PROVIDER",FACILITY:"FACILITY",PAYER_PLAN:"PAYER",ELIGIBILITY:"ELIG",AUTHORIZATION:"AUTH",ADJUDICATION:"ADJUD",COORDINATION_OF_BENEFITS:"COB",REMITTANCE:"ERA_835",CLAIM_SUSPEND:"SUSPEND",APPEAL_GRIEVANCE:"APPEAL",AUDIT_TRAIL:"AUDIT",ENCOUNTER:"ENCOUNTER"};
+  const c=document.getElementById("nav-pills");
+  ENTITIES.forEach(e=>{
+    const b=document.createElement("button");
+    b.className="nav-pill";b.id="np-"+e.id;
+    b.textContent=abbrevs[e.id]||e.id;
+    b.onclick=()=>{selectEntity(e.id);document.getElementById("entity-"+e.id).scrollIntoView({behavior:"smooth",block:"nearest"})};
+    c.appendChild(b);
+  });
+}
+
+function buildStatChips(){
+  const total=ENTITIES.reduce((a,e)=>a+e.fields.length,0);
+  const pocFieldCount=Object.values(POC_FIELDS).reduce((a,s)=>a+s.size,0);
+  const chips=[["16","Entities"],[`${total}`,"Fields"],["837P","Professional"],["837I","Institutional"],[`${pocFieldCount}`,"Fields in KP PoC"]];
+  const c=document.getElementById("stat-chips");
+  chips.forEach(([v,l])=>{
+    const d=document.createElement("div");d.className="chip";
+    d.innerHTML=`<span>${v}</span> ${l}`;c.appendChild(d);
+  });
+}
+
+function buildEntityList(){
+  const c=document.getElementById("entity-list");
+  ENTITIES.forEach(e=>{
+    const d=document.createElement("div");
+    d.className="entity-card";d.id="entity-"+e.id;
+    const pocCount=POC_FIELDS[e.id]?.size||0;
+    const pocChip=pocCount>0?`<div class="ec-poc">${pocCount} used</div>`:"";
+    d.innerHTML=`<div class="color-strip" style="background:${e.color}"></div><div class="ec-body"><div class="ec-name">${e.name}</div><div class="ec-tag">${e.tagline}</div></div>${pocChip}<div class="ec-count">${e.fields.length}</div>`;
+    d.onclick=()=>selectEntity(e.id);
+    c.appendChild(d);
+  });
+}
+
+function selectEntity(id){
+  selectedId=id;
+  constraintFilter="all";formFilter="all";pocFilter="all";
+  // update sidebar
+  document.querySelectorAll(".entity-card").forEach(c=>c.classList.remove("active"));
+  const card=document.getElementById("entity-"+id);
+  if(card){card.classList.add("active");}
+  // update nav pills
+  document.querySelectorAll(".nav-pill").forEach(p=>p.classList.remove("active"));
+  const np=document.getElementById("np-"+id);
+  if(np){np.classList.add("active");}
+  // reset filter buttons
+  document.querySelectorAll("[data-cf]").forEach(b=>b.classList.toggle("active",b.dataset.cf==="all"));
+  document.querySelectorAll("[data-ff]").forEach(b=>b.classList.toggle("active",b.dataset.ff==="all"));
+  document.querySelectorAll("[data-poc]").forEach(b=>b.classList.toggle("active",b.dataset.poc==="all"));
+  renderDetail();
+}
+
+function renderDetail(){
+  const e=ENTITIES.find(x=>x.id===selectedId);
+  if(!e)return;
+  document.getElementById("dh-accent").style.background=e.color;
+  document.getElementById("dh-name").textContent=e.name;
+  document.getElementById("dh-tag").textContent=e.tagline;
+  renderTable(e);
+}
+
+function renderTable(e){
+  let fields=e.fields;
+  if(constraintFilter==="required") fields=fields.filter(f=>["PK","Required"].includes(f.constraint));
+  if(constraintFilter==="optional") fields=fields.filter(f=>["FK","Optional"].includes(f.constraint));
+  if(formFilter!=="all") fields=fields.filter(f=>f.form===formFilter||f.form==="Both");
+  if(pocFilter==="poc") fields=fields.filter(f=>POC_FIELDS[e.id]?.has(f.name));
+  const pocTotal=POC_FIELDS[e.id]?.size||0;
+  const suffix=pocFilter==="poc"?` · ${pocTotal} KP PoC fields`:`· <span style="color:#15803d;font-weight:600">${pocTotal} used in PoC</span>`;
+  document.getElementById("field-count").innerHTML=`${fields.length} of ${e.fields.length} fields ${suffix}`;
+  const tbody=document.getElementById("field-tbody");
+  tbody.innerHTML="";
+  fields.forEach(f=>{
+    const isPoc=POC_FIELDS[e.id]?.has(f.name)??false;
+    const tr=document.createElement("tr");
+    let rc=f.constraint==="PK"?"pk-row":f.constraint==="FK"?"fk-row":f.constraint==="Required"?"req-row":"";
+    if(rc)tr.className=rc;
+    if(isPoc)tr.classList.add("poc-row");
+    const pocCell=isPoc?`<span class="poc-tag">✓ Used</span>`:`<span class="poc-none">—</span>`;
+    tr.innerHTML=`<td>${f.num}</td><td>${pocCell}</td><td><span class="fn">${f.name}</span></td><td>${dtBadge(f.type)}</td><td>${conBadge(f.constraint)}</td><td>${formBadge(f.form)}</td><td>${stdTags(f.standard)}</td><td class="desc">${f.description}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function dtBadge(t){
+  const k=t.toLowerCase().replace(/\(.*\)/,"").replace(/\[\]/,"").trim();
+  const map={varchar:"dt-varchar",char:"dt-char",date:"dt-date",datetime:"dt-datetime",timestamp:"dt-timestamp",decimal:"dt-decimal",integer:"dt-integer",smallint:"dt-smallint",boolean:"dt-boolean",jsonb:"dt-jsonb"};
+  const cls=map[k]||"dt-varchar";
+  // array check
+  const isArr=t.includes("[]");
+  return `<span class="dt-badge ${isArr?"dt-array":cls}">${t}</span>`;
+}
+
+function conBadge(c){
+  if(c==="PK")return`<span class="con-badge con-pk">&#128273; PK</span>`;
+  if(c==="FK")return`<span class="con-badge con-fk">&#128279; FK</span>`;
+  if(c==="Required")return`<span class="con-badge con-req"><span class="con-dot con-dot-req"></span> Required</span>`;
+  return`<span class="con-badge con-opt"><span class="con-dot con-dot-opt"></span> Optional</span>`;
+}
+
+function formBadge(f){
+  if(f==="CMS-1500")return`<span class="form-badge form-cms">CMS-1500</span>`;
+  if(f==="UB-04")return`<span class="form-badge form-ub">UB-04</span>`;
+  if(f==="Both")return`<span class="form-badge form-both">Both</span>`;
+  return`<span class="form-badge form-na">N/A</span>`;
+}
+
+function stdTags(s){
+  if(!s||s==="—")return`<span style="color:#cbd5e1;font-size:11px">—</span>`;
+  const tags=[];
+  if(s.includes("837P")&&!s.includes("837P/I"))tags.push(`<span class="std-tag">837P</span>`);
+  if(s.includes("837I")&&!s.includes("837P/I"))tags.push(`<span class="std-tag std-tag-i">837I</span>`);
+  if(s.includes("837P/I")){tags.push(`<span class="std-tag">837P</span>`);tags.push(`<span class="std-tag std-tag-i">837I</span>`);}
+  if(s.includes("835"))tags.push(`<span class="std-tag std-tag-835">835</span>`);
+  if(s.includes("270")&&!s.includes("270/271"))tags.push(`<span class="std-tag std-tag-270">270</span>`);
+  if(s.includes("271")&&!s.includes("270/271"))tags.push(`<span class="std-tag std-tag-271">271</span>`);
+  if(s.includes("270/271")){tags.push(`<span class="std-tag std-tag-270">270</span>`);tags.push(`<span class="std-tag std-tag-271">271</span>`);}
+  if(s.includes("277"))tags.push(`<span class="std-tag std-tag-277">277</span>`);
+  if(s.includes("NCPDP"))tags.push(`<span class="std-tag std-tag-ncpdp">NCPDP</span>`);
+  if(!tags.length)return`<span style="color:#94a3b8;font-size:11px">${s.substring(0,30)}</span>`;
+  return`<div class="std-tags">${tags.join("")}</div>`;
+}
+
+function buildStandards(){
+  const g=document.getElementById("std-grid");
+  STANDARDS_DATA.forEach(s=>{
+    const d=document.createElement("div");d.className="std-card";
+    d.innerHTML=`<div class="std-card-icon">${s.icon}</div><div class="std-card-name">${s.name}</div><div class="std-card-full">${s.full}</div><div class="std-card-desc">${s.desc}</div><div class="std-card-use">${s.use}</div>`;
+    g.appendChild(d);
+  });
+}
+
+// FILTER WIRING
+document.getElementById("constraint-filters").addEventListener("click",e=>{
+  const b=e.target.closest("[data-cf]");if(!b)return;
+  constraintFilter=b.dataset.cf;
+  document.querySelectorAll("[data-cf]").forEach(x=>x.classList.toggle("active",x===b));
+  renderDetail();
+});
+document.getElementById("form-filters").addEventListener("click",e=>{
+  const b=e.target.closest("[data-ff]");if(!b)return;
+  formFilter=b.dataset.ff;
+  document.querySelectorAll("[data-ff]").forEach(x=>x.classList.toggle("active",x===b));
+  renderDetail();
+});
+document.getElementById("poc-filter").addEventListener("click",e=>{
+  const b=e.target.closest("[data-poc]");if(!b)return;
+  pocFilter=b.dataset.poc;
+  document.querySelectorAll("[data-poc]").forEach(x=>x.classList.toggle("active",x===b));
+  if(pocFilter==="poc"){
+    b.style.background="#15803d";b.style.borderColor="#15803d";b.style.color="#fff";
+  } else {
+    document.querySelector("[data-poc='poc']").style.cssText="border-color:#bbf7d0;color:#15803d";
+  }
+  renderDetail();
+});
+
+// SEARCH
+(function(){
+  const input=document.getElementById("global-search");
+  const panel=document.getElementById("search-results");
+
+  function hl(text,q){
+    if(!q)return text;
+    const re=new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")})`, "gi");
+    return text.replace(re,'<span class="sr-highlight">$1</span>');
+  }
+
+  function runSearch(){
+    const q=input.value.trim();
+    if(q.length<2){panel.innerHTML="";panel.classList.remove("open");return;}
+
+    // collect matches: first check entity names, then fields
+    const entityMatches=[];
+    const fieldMatches=[];
+    const ql=q.toLowerCase();
+
+    ENTITIES.forEach(e=>{
+      if(e.name.toLowerCase().includes(ql)||e.tagline.toLowerCase().includes(ql)){
+        entityMatches.push({entity:e,type:"entity"});
+      }
+      e.fields.forEach(f=>{
+        if(f.name.toLowerCase().includes(ql)||f.description.toLowerCase().includes(ql)){
+          fieldMatches.push({entity:e,field:f});
+        }
+      });
+    });
+
+    if(!entityMatches.length&&!fieldMatches.length){
+      panel.innerHTML=`<div class="sr-none">No results for "<strong>${q}</strong>"</div>`;
+      panel.classList.add("open");return;
+    }
+
+    let html="";
+    if(entityMatches.length){
+      html+=`<div class="sr-group">Entities</div>`;
+      entityMatches.slice(0,4).forEach(({entity:e})=>{
+        const pocCount=POC_FIELDS[e.id]?.size||0;
+        html+=`<div class="sr-item" onclick="selectEntity('${e.id}');document.getElementById('global-search').value='';document.getElementById('search-results').classList.remove('open');document.getElementById('entity-${e.id}').scrollIntoView({behavior:'smooth',block:'nearest'})">
+          <div style="width:10px;height:10px;border-radius:2px;background:${e.color};margin-top:3px;flex-shrink:0"></div>
+          <div>
+            <div class="sr-item-name">${hl(e.name,q)}</div>
+            <div class="sr-item-desc">${hl(e.tagline,q)}</div>
+          </div>
+          ${pocCount?`<span class="poc-tag" style="margin-left:auto">${pocCount} used</span>`:""}
+        </div>`;
+      });
+    }
+    if(fieldMatches.length){
+      html+=`<div class="sr-group">Fields (${fieldMatches.length})</div>`;
+      fieldMatches.slice(0,12).forEach(({entity:e,field:f})=>{
+        const isPoc=POC_FIELDS[e.id]?.has(f.name);
+        html+=`<div class="sr-item" onclick="selectEntity('${e.id}');document.getElementById('global-search').value='';document.getElementById('search-results').classList.remove('open');document.getElementById('entity-${e.id}').scrollIntoView({behavior:'smooth',block:'nearest'})">
+          <div class="sr-item-entity" style="color:${e.color}">${e.name}</div>
+          <div style="flex:1;min-width:0">
+            <div class="sr-item-name">${hl(f.name,q)}</div>
+            <div class="sr-item-desc">${hl(f.description,q)}</div>
+          </div>
+          ${isPoc?`<span class="poc-tag" style="flex-shrink:0">✓ Used</span>`:""}
+        </div>`;
+      });
+      if(fieldMatches.length>12){
+        html+=`<div class="sr-none" style="padding:8px 12px;text-align:left;font-size:11px;color:#64748b">+${fieldMatches.length-12} more — refine your search</div>`;
+      }
+    }
+
+    panel.innerHTML=html;
+    panel.classList.add("open");
+  }
+
+  input.addEventListener("input",runSearch);
+  input.addEventListener("keydown",e=>{if(e.key==="Escape"){input.value="";panel.innerHTML="";panel.classList.remove("open");}});
+  document.addEventListener("click",e=>{if(!document.getElementById("search-wrap").contains(e.target)){panel.classList.remove("open");}});
+})();
+
+// ERD
+function toggleERD(){
+  const btn=document.getElementById("erd-toggle");
+  const body=document.getElementById("erd-body");
+  const open=body.classList.toggle("open");
+  btn.classList.toggle("open",open);
+  if(open&&!document.getElementById("erd-svg").dataset.built){buildERDSVG();}
+}
+
+function buildERDSVG(){
+  const svg=document.getElementById("erd-svg");
+  svg.dataset.built="1";
+  // Entity positions [id, x, y, w, h]
+  const nodes=[
+    {id:"CLAIM_HEADER",x:370,y:195,w:140,h:36,color:"#1e40af"},
+    {id:"MEMBER",x:60,y:60,w:148,h:36,color:"#7c3aed"},
+    {id:"ELIGIBILITY",x:240,y:60,w:100,h:36,color:"#0891b2"},
+    {id:"PAYER_PLAN",x:460,y:60,w:100,h:36,color:"#6d28d9"},
+    {id:"PROVIDER",x:640,y:120,w:100,h:36,color:"#0f766e"},
+    {id:"FACILITY",x:640,y:200,w:120,h:36,color:"#b45309"},
+    {id:"CLAIM_LINE",x:240,y:340,w:100,h:36,color:"#0369a1"},
+    {id:"DIAGNOSIS",x:370,y:340,w:100,h:36,color:"#dc2626"},
+    {id:"ENCOUNTER",x:500,y:340,w:148,h:36,color:"#0369a1"},
+    {id:"AUTHORIZATION",x:50,y:200,w:120,h:36,color:"#15803d"},
+    {id:"COORDINATION_OF_BENEFITS",x:50,y:280,w:148,h:36,color:"#d97706"},
+    {id:"ADJUDICATION",x:50,y:360,w:110,h:36,color:"#be185d"},
+    {id:"CLAIM_SUSPEND",x:240,y:440,w:110,h:36,color:"#7c3aed"},
+    {id:"APPEAL_GRIEVANCE",x:370,y:440,w:130,h:36,color:"#dc2626"},
+    {id:"REMITTANCE",x:640,y:280,w:120,h:36,color:"#374151"},
+    {id:"AUDIT_TRAIL",x:640,y:360,w:100,h:36,color:"#0f172a"}
+  ];
+  const edges=[
+    ["CLAIM_HEADER","MEMBER","N:1"],
+    ["CLAIM_HEADER","ELIGIBILITY","N:1"],
+    ["CLAIM_HEADER","PAYER_PLAN","N:1"],
+    ["CLAIM_HEADER","PROVIDER","N:1"],
+    ["CLAIM_HEADER","FACILITY","N:1"],
+    ["CLAIM_HEADER","CLAIM_LINE","1:N"],
+    ["CLAIM_HEADER","DIAGNOSIS","1:N"],
+    ["CLAIM_HEADER","AUTHORIZATION","N:1"],
+    ["CLAIM_HEADER","COORDINATION_OF_BENEFITS","1:N"],
+    ["CLAIM_HEADER","ADJUDICATION","1:1"],
+    ["CLAIM_HEADER","CLAIM_SUSPEND","1:N"],
+    ["CLAIM_HEADER","APPEAL_GRIEVANCE","1:N"],
+    ["ADJUDICATION","REMITTANCE","N:1"],
+    ["CLAIM_HEADER","AUDIT_TRAIL","1:N"],
+    ["CLAIM_HEADER","ENCOUNTER","1:1"]
+  ];
+
+  let html="";
+  // defs
+  html+=`<defs><marker id="arr" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L0,6 L6,3 z" fill="#94a3b8"/></marker></defs>`;
+
+  // edges
+  edges.forEach(([from,to,label])=>{
+    const fn=nodes.find(n=>n.id===from);const tn=nodes.find(n=>n.id===to);
+    if(!fn||!tn)return;
+    const fx=fn.x+fn.w/2,fy=fn.y+fn.h/2,tx=tn.x+tn.w/2,ty=tn.y+tn.h/2;
+    const mx=(fx+tx)/2,my=(fy+ty)/2;
+    html+=`<line x1="${fx}" y1="${fy}" x2="${tx}" y2="${ty}" stroke="#cbd5e1" stroke-width="1.5" marker-end="url(#arr)" opacity="0.7"/>`;
+    html+=`<text x="${mx}" y="${my-3}" text-anchor="middle" font-size="9" fill="#94a3b8" font-family="monospace">${label}</text>`;
+  });
+
+  // nodes
+  nodes.forEach(n=>{
+    const label=n.id.replace(/_/g," ");
+    html+=`<g class="erd-node" style="cursor:pointer" onclick="selectEntity('${n.id}');document.getElementById('entity-${n.id}').scrollIntoView({behavior:'smooth',block:'nearest'})">`;
+    html+=`<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="5" fill="${n.color}" opacity="0.92"/>`;
+    // text - wrap if needed
+    const words=label.split(" ");
+    if(words.length<=2){
+      html+=`<text x="${n.x+n.w/2}" y="${n.y+n.h/2+4}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff" font-family="'Segoe UI',system-ui">${label}</text>`;
+    } else {
+      const l1=words.slice(0,Math.ceil(words.length/2)).join(" ");
+      const l2=words.slice(Math.ceil(words.length/2)).join(" ");
+      html+=`<text x="${n.x+n.w/2}" y="${n.y+n.h/2-3}" text-anchor="middle" font-size="9" font-weight="700" fill="#fff" font-family="'Segoe UI',system-ui">${l1}</text>`;
+      html+=`<text x="${n.x+n.w/2}" y="${n.y+n.h/2+9}" text-anchor="middle" font-size="9" font-weight="700" fill="#fff" font-family="'Segoe UI',system-ui">${l2}</text>`;
+    }
+    html+=`</g>`;
+  });
+
+  svg.innerHTML=html;
+}
+
+init();
+</script>
+</body>
+</html>

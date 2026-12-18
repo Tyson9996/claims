@@ -1,0 +1,379 @@
+{
+  "urn": "0003",
+  "dlp_id": "DIN-01-200-115",
+  "dlp_name": "Authorization Hold Resolution [AUH12]",
+  "title": "Authorization Hold Resolution [AUH12]",
+  "current_version": "1.0",
+  "status": "Active",
+  "reviewer": "Mehul Kamath",
+  "effective_date": "2026-01-15",
+  "created_date": "2025-11-01",
+  "region": "All Markets",
+  "lob": "Multi (Commercial, Medicare, Medicaid)",
+  "data_model_ref": "AUH12_Data_Model.html",
+  "source_doc_ref": "DIN-01-200-115.pdf",
+  "preexisted_in_kb": true,
+  "has_multiple_versions": false,
+
+  "versions": [
+    {
+      "version": "1.0",
+      "effective_date": "2026-01-15",
+      "policy_status": "Active",
+      "preview_link": "#",
+      "reviewer_comments": "Initial publication. Covers Cigna pricing short-circuit, TPMG routing, ER/NSA override, authorization matching, vendor exception list, clinical review routing, and denial matrix (AUD01/AUD02).",
+      "selected_for_compare": true,
+      "total_nodes": 20
+    }
+  ],
+
+  "summary": {
+    "total_rules": 18,
+    "accepted": 18,
+    "edited": 0,
+    "rejected": 0,
+    "pending": 0,
+    "action_nodes": 10,
+    "decision_nodes": 7
+  },
+
+  "audit_trail": [
+    {
+      "ts": "2025-11-01T09:00:00Z",
+      "user": "system",
+      "action": "Created",
+      "comment": "Initial parse of DIN 01-200-115 v1.0."
+    },
+    {
+      "ts": "2026-01-15T10:00:00Z",
+      "user": "Mehul Kamath",
+      "action": "Saved to KB",
+      "comment": "v1.0 marked Active."
+    }
+  ],
+
+  "nodes": [
+    {
+      "id": "start",
+      "type": "start",
+      "label": "Receive AUH12 hold claim",
+      "description": "Claim arrives with AUH12 hold — Authorization Not Found. Tapestry could not locate a valid prior authorization for the member's vendor and date of service. The engine will attempt to link an existing auth, apply an applicable exception, or determine the appropriate denial code.",
+      "x": 320, "y": 20,
+      "next": "cigna_check",
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "cigna_check",
+      "type": "decision",
+      "label": "Is this a Cigna-priced claim?",
+      "description": "Check the claim's info_codes for Cigna pricing flags: CGD01 (Cigna Pricing Indicator), CGI03 (Cigna Global Index), or CI482 (Cigna Network Override). Per DLP §4 Step 1, any of these flags short-circuits the entire AUH12 authorization workflow — the claim is routed directly to the Cigna pricing pool and authorization rules do not apply.",
+      "x": 320, "y": 160,
+      "inputs": [
+        { "variable": "info_codes", "data_model_variable": "Claim.info_codes", "data_model_source": "Tapestry — Claim header" }
+      ],
+      "validation": "'Yes' if any(c in (info_codes or []) for c in ('CGD01', 'CGI03', 'CI482')) else 'No'",
+      "outputs": [
+        { "condition": "Yes", "target_node": "action_route_cigna",    "label": "Cigna flag present — short-circuit" },
+        { "condition": "No",  "target_node": "tpmg_check",            "label": "No Cigna flag — continue" }
+      ],
+      "rule_ref": "DLP §4 Step 1 — Cigna Pricing Short-Circuit",
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "action_route_cigna",
+      "type": "action",
+      "label": "Route — Cigna Pricing Pool",
+      "description": "Cigna pricing flag detected (CGD01 / CGI03 / CI482). Authorization rules are waived for Cigna-priced claims. Route claim to the Cigna pricing pool for repricing per the Cigna contract schedule. Remove AUH12 hold.",
+      "x": 80, "y": 300,
+      "action": { "tool": "route_or_deny", "args": { "action": "route", "code": "Cigna pricing pool", "reason": "CGD01/CGI03/CI482 detected — Cigna-priced claim routed to Cigna pricing pool" } },
+      "next": "end_routed_cigna",
+      "rule_ref": "DLP §4 Step 1 — Cigna Pricing Short-Circuit",
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "end_routed_cigna",
+      "type": "end",
+      "label": "Routed — Cigna Pricing Pool",
+      "description": "AUH12 hold cleared. Claim routed to Cigna pricing pool. Authorization check bypassed per DLP §4 Step 1.",
+      "x": 80, "y": 420,
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "tpmg_check",
+      "type": "decision",
+      "label": "Is this a TPMG referral claim?",
+      "description": "Check whether the claim originates from the NCAL region with claim trait CLI18 (TPMG referral marker). TPMG referral claims are handled by the TPMG Referrals Operations team, not the standard examiner queue. Per DLP §4 Step 2, these are routed before the authorization check.",
+      "x": 320, "y": 300,
+      "inputs": [
+        { "variable": "region",      "data_model_variable": "Claim.region",      "data_model_source": "Tapestry — Claim header" },
+        { "variable": "claim_trait", "data_model_variable": "Claim.claim_trait", "data_model_source": "Tapestry — Claim header" }
+      ],
+      "validation": "'Yes' if (region == 'NCAL' and claim_trait == 'CLI18') else 'No'",
+      "outputs": [
+        { "condition": "Yes", "target_node": "action_route_tpmg",        "label": "TPMG referral — route to TPMG ops" },
+        { "condition": "No",  "target_node": "override_codes_check",     "label": "Not TPMG — continue" }
+      ],
+      "rule_ref": "DLP §4 Step 2 — TPMG Referral Routing",
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "action_route_tpmg",
+      "type": "action",
+      "label": "Route — TPMG Referrals Operations",
+      "description": "Claim is from the NCAL region with TPMG referral trait (CLI18). Route to the TPMG Referrals Operations team for specialized authorization handling. Remove AUH12 hold pending TPMG review.",
+      "x": 560, "y": 440,
+      "action": { "tool": "route_or_deny", "args": { "action": "route", "code": "TPMG Referrals Ops", "reason": "NCAL CLI18 — routed to TPMG Referrals Operations team" } },
+      "next": "end_routed_tpmg",
+      "rule_ref": "DLP §4 Step 2 — TPMG Referral Routing",
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "end_routed_tpmg",
+      "type": "end",
+      "label": "Routed — TPMG Referrals Ops",
+      "description": "Claim routed to TPMG Referrals Operations team for authorization review.",
+      "x": 560, "y": 560,
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "override_codes_check",
+      "type": "decision",
+      "label": "Does an ER or surprise-billing override apply?",
+      "description": "Check for Emergency Room revenue codes (450–459) or No Surprise Act / state balance-billing info codes (CI428, CI450, CI311, CI333, CI377, CI384, CI385, CI454, CI521, CI645–CI648). Per DLP §9 Watch-outs, authorization requirements may NEVER be enforced on ER services or NSA-protected claims — the hold is overridden regardless of auth status.",
+      "x": 320, "y": 440,
+      "inputs": [
+        { "variable": "line_rev_code", "data_model_variable": "Claim.line_rev_code", "data_model_source": "Tapestry — Claim service lines" },
+        { "variable": "info_codes",    "data_model_variable": "Claim.info_codes",    "data_model_source": "Tapestry — Claim header" }
+      ],
+      "validation": "'Yes' if (str(line_rev_code or '').lstrip('0') or '0') in {str(i) for i in range(450,460)} or any(c in (info_codes or []) for c in ('CI428','CI450','CI311','CI333','CI377','CI384','CI385','CI454','CI521','CI645','CI646','CI647','CI648')) else 'No'",
+      "outputs": [
+        { "condition": "Yes", "target_node": "action_override_er",   "label": "ER / NSA override — waive auth" },
+        { "condition": "No",  "target_node": "action_lookup_auths",  "label": "No override — check authorizations" }
+      ],
+      "rule_ref": "DLP §9 — Watch-outs: ER and NSA Override",
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "action_override_er",
+      "type": "action",
+      "label": "Override — ER / NSA Auth Waiver",
+      "description": "Emergency Room or No Surprise Act indicator detected. Authorization requirement is waived by law and DLP policy. The AUH12 hold is cleared. Claim adjudicates in-network regardless of auth status.",
+      "x": 80, "y": 580,
+      "action": { "tool": "route_or_deny", "args": { "action": "override", "code": "ER-NSA-OVERRIDE", "reason": "ER revenue code or NSA/state balance-billing indicator — authorization requirement waived" } },
+      "next": "end_override_er",
+      "rule_ref": "DLP §9 — Watch-outs: ER and NSA Override",
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "end_override_er",
+      "type": "end",
+      "label": "Overridden — ER / NSA",
+      "description": "AUH12 hold overridden. Authorization requirement waived for ER or NSA-protected service. Claim adjudicates in-network.",
+      "x": 80, "y": 700,
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "action_lookup_auths",
+      "type": "action",
+      "label": "Look up member authorizations",
+      "description": "Query Tapestry Authorizations for all prior authorizations on file for this member. The engine will evaluate each authorization against the AUH12 link rules: date of service within auth window, vendor match, and counters remaining > 0.",
+      "x": 320, "y": 580,
+      "action": { "tool": "lookup_member_auths", "args": {} },
+      "next": "match_auth",
+      "rule_ref": "DLP §5 — Authorization Lookup",
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "match_auth",
+      "type": "decision",
+      "label": "Does a valid authorization match this claim?",
+      "description": "Apply AUH12 link rules to each authorization on file. A match requires all three: (1) date of service falls within the authorization window, (2) vendor ID matches the claim's billing vendor, and (3) at least one counter remains. The first passing authorization is selected for linking.",
+      "x": 320, "y": 720,
+      "inputs": [
+        { "variable": "dos_from",  "data_model_variable": "Claim.dos_from",  "data_model_source": "Tapestry — Claim" },
+        { "variable": "vendor_id", "data_model_variable": "Claim.vendor_id", "data_model_source": "Tapestry — Claim" },
+        { "variable": "auths.count", "data_model_variable": "Authorization.count", "data_model_source": "Tapestry — Authorizations" }
+      ],
+      "validation": "'Yes' if matched_auth_id else 'No'",
+      "outputs": [
+        { "condition": "Yes", "target_node": "action_link_referral",   "label": "Auth found — link claim" },
+        { "condition": "No",  "target_node": "exception_check",        "label": "No matching auth — check exceptions" }
+      ],
+      "rule_ref": "DLP §6 — Authorization Link Rules",
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "action_link_referral",
+      "type": "action",
+      "label": "Link authorization to claim",
+      "description": "A valid authorization was found. Link the authorization to the claim, decrement the authorization counter, and clear the AUH12 hold. The claim proceeds to standard adjudication.",
+      "x": 80, "y": 860,
+      "action": { "tool": "link_referral", "args": {} },
+      "next": "end_linked",
+      "rule_ref": "DLP §6 — Authorization Link Rules",
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "end_linked",
+      "type": "end",
+      "label": "Linked — Authorization Found",
+      "description": "AUH12 hold cleared. Valid authorization located and linked. Claim proceeds to adjudication with authorization counter decremented.",
+      "x": 80, "y": 980,
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "exception_check",
+      "type": "decision",
+      "label": "Is the vendor on the Auth Exception List?",
+      "description": "Query the regional Auth Exception List (SharePoint) for this vendor and region. Vendors on this list are pre-approved for specific service categories and do not require individual prior authorization. Per DLP §7 — Exception Override, a match waives the auth requirement.",
+      "x": 320, "y": 860,
+      "inputs": [
+        { "variable": "vendor_name", "data_model_variable": "Claim.vendor_name", "data_model_source": "Tapestry — Claim" },
+        { "variable": "region",      "data_model_variable": "Claim.region",      "data_model_source": "Tapestry — Claim" }
+      ],
+      "validation": "'Yes' if exception_match else 'No'",
+      "outputs": [
+        { "condition": "Yes", "target_node": "action_override_exception", "label": "On exception list — override" },
+        { "condition": "No",  "target_node": "cr_check",                  "label": "Not on exception list — continue" }
+      ],
+      "rule_ref": "DLP §7 — Auth Exception List Override",
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "action_override_exception",
+      "type": "action",
+      "label": "Override — Auth Exception List",
+      "description": "Vendor is on the regional Authorization Exception List for this service category. Authorization requirement is waived. Clear AUH12 hold and proceed to adjudication.",
+      "x": 560, "y": 1000,
+      "action": { "tool": "route_or_deny", "args": { "action": "override", "code": "AUTH-EXCEPTION", "reason": "Vendor on regional Auth Exception List — authorization requirement waived" } },
+      "next": "end_override_exception",
+      "rule_ref": "DLP §7 — Auth Exception List Override",
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "end_override_exception",
+      "type": "end",
+      "label": "Overridden — Auth Exception",
+      "description": "AUH12 hold cleared. Authorization requirement waived per regional Auth Exception List. Claim adjudicates normally.",
+      "x": 560, "y": 1120,
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "cr_check",
+      "type": "decision",
+      "label": "Does the claim require Clinical Review?",
+      "description": "Check whether the claim requires Clinical Review before denial. Triggers: (1) claim submitted on UB-04 form (institutional / inpatient), or (2) info codes CLP78 or CLP97 present. Per DLP §8, clinical-review-flagged claims must be routed to the CR team rather than auto-denied.",
+      "x": 320, "y": 1000,
+      "inputs": [
+        { "variable": "claim_form", "data_model_variable": "Claim.claim_form", "data_model_source": "Tapestry — Claim header" },
+        { "variable": "info_codes", "data_model_variable": "Claim.info_codes", "data_model_source": "Tapestry — Claim header" }
+      ],
+      "validation": "'Yes' if (claim_form == 'UB-04' or any(c in (info_codes or []) for c in ('CLP78', 'CLP97'))) else 'No'",
+      "outputs": [
+        { "condition": "Yes", "target_node": "action_route_cr",       "label": "Clinical review required — route" },
+        { "condition": "No",  "target_node": "contracted_check",      "label": "No CR flag — proceed to denial" }
+      ],
+      "rule_ref": "DLP §8 — Clinical Review Routing",
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "action_route_cr",
+      "type": "action",
+      "label": "Route — Clinical Review",
+      "description": "Claim requires Clinical Review before denial can be applied (UB-04 form or CLP78/CLP97 flag). Route to the Clinical Review team. AUH12 hold remains pending CR determination.",
+      "x": 80, "y": 1140,
+      "action": { "tool": "route_or_deny", "args": { "action": "route", "code": "CLINICAL-REVIEW", "reason": "UB-04 or CLP78/CLP97 flag — Clinical Review required before denial" } },
+      "next": "end_routed_cr",
+      "rule_ref": "DLP §8 — Clinical Review Routing",
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "end_routed_cr",
+      "type": "end",
+      "label": "Routed — Clinical Review",
+      "description": "Claim routed to Clinical Review team. AUH12 hold pending CR determination.",
+      "x": 80, "y": 1260,
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "contracted_check",
+      "type": "decision",
+      "label": "Is the provider contracted with Plan?",
+      "description": "Check the provider's contracted status in the Provider Master system. Determines the appropriate denial code per DLP §9 Deny Matrix: contracted providers receive AUD02 (auth required, provider responsible), non-contracted providers receive AUD01 (auth required, not contracted).",
+      "x": 320, "y": 1140,
+      "inputs": [
+        { "variable": "provider.contracted_status", "data_model_variable": "Provider.contracted_status", "data_model_source": "Provider Master / Tapestry Admin" },
+        { "variable": "claim.lob",                  "data_model_variable": "Claim.lob",                  "data_model_source": "Tapestry — Claim header" }
+      ],
+      "validation": "'Yes' if provider_contracted_status == 'Contracted' or any(g in (lob or '') for g in ('Medicaid', 'Medi-Cal', 'Medicare')) else 'No'",
+      "outputs": [
+        { "condition": "Yes", "target_node": "action_deny_contracted", "label": "Contracted — deny AUD02" },
+        { "condition": "No",  "target_node": "action_deny_oon",        "label": "Non-contracted — deny AUD01" }
+      ],
+      "rule_ref": "DLP §9 — Deny Matrix: AUD01 / AUD02",
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "action_deny_contracted",
+      "type": "action",
+      "label": "Deny — AUD02 (Contracted Provider)",
+      "description": "No valid authorization found and no exception applies. Provider is contracted with Plan. Apply denial code AUD02: Authorization required — provider responsibility. The contracted provider is responsible for obtaining prior authorization per their network agreement.",
+      "x": 560, "y": 1280,
+      "action": { "tool": "route_or_deny", "args": { "action": "deny", "code": "AUD02", "reason": "No matching authorization; provider is contracted — AUD02 denial applied" } },
+      "next": "end_denied_contracted",
+      "rule_ref": "DLP §9 — Deny Matrix: AUD02",
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "end_denied_contracted",
+      "type": "end",
+      "label": "Denied — AUD02",
+      "description": "AUH12 hold resolved with denial. Denial code AUD02 applied. Contracted provider was responsible for obtaining prior authorization.",
+      "x": 560, "y": 1400,
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "action_deny_oon",
+      "type": "action",
+      "label": "Deny — AUD01 (Non-Contracted Provider)",
+      "description": "No valid authorization found and no exception applies. Provider is non-contracted (out-of-network) with Plan. Apply denial code AUD01: Authorization required — non-contracted provider. Claim is denied in full.",
+      "x": 320, "y": 1280,
+      "action": { "tool": "route_or_deny", "args": { "action": "deny", "code": "AUD01", "reason": "No matching authorization; provider is non-contracted — AUD01 denial applied" } },
+      "next": "end_denied_oon",
+      "rule_ref": "DLP §9 — Deny Matrix: AUD01",
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "end_denied_oon",
+      "type": "end",
+      "label": "Denied — AUD01",
+      "description": "AUH12 hold resolved with denial. Denial code AUD01 applied. Non-contracted provider — claim denied in full.",
+      "x": 320, "y": 1400,
+      "review_state": "accepted"
+    }
+  ]
+}

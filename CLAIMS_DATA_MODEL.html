@@ -1,0 +1,1171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KP Claims Advisor — Standard Data Model</title>
+<style>
+  /* ─── Reset & Base ─── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    font-size: 14px;
+    color: #1a1a2e;
+    background: #f5f6f8;
+    min-height: 100vh;
+  }
+
+  /* ─── Nav ─── */
+  .top-nav {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: #1a1a2e;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 28px;
+    height: 52px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  }
+  .nav-brand {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .nav-brand .kp-badge {
+    background: #0f7b3a;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 3px;
+    letter-spacing: 0.5px;
+  }
+  .nav-links {
+    display: flex;
+    gap: 24px;
+    list-style: none;
+  }
+  .nav-links a {
+    color: #aab4c4;
+    text-decoration: none;
+    font-size: 13px;
+    transition: color 0.2s;
+  }
+  .nav-links a:hover { color: #fff; }
+
+  /* ─── Hero ─── */
+  .hero {
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 60%, #0f3460 100%);
+    color: #fff;
+    padding: 44px 40px 36px;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::before {
+    content: '';
+    position: absolute;
+    top: -60px; right: -60px;
+    width: 320px; height: 320px;
+    background: radial-gradient(circle, rgba(15,123,58,0.18) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .hero-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: #0f7b3a;
+    margin-bottom: 10px;
+  }
+  .hero h1 {
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1.25;
+    margin-bottom: 8px;
+  }
+  .hero h1 span { color: #4db8ff; }
+  .hero-sub {
+    font-size: 14px;
+    color: #aab4c4;
+    margin-bottom: 28px;
+  }
+
+  /* ─── Stat Chips ─── */
+  .stat-bar {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .stat-chip {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 8px;
+    padding: 12px 20px;
+    min-width: 130px;
+  }
+  .stat-chip .num {
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1;
+    margin-bottom: 2px;
+  }
+  .stat-chip .lbl {
+    font-size: 11px;
+    color: #aab4c4;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+  }
+  .stat-chip.active .num { color: #4cde89; }
+  .stat-chip.partial .num { color: #ffab40; }
+  .stat-chip.planned .num { color: #78909c; }
+
+  /* ─── Main Layout ─── */
+  .main-layout {
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    gap: 0;
+    min-height: calc(100vh - 52px - 170px);
+  }
+
+  /* ─── Sidebar ─── */
+  .sidebar {
+    background: #fff;
+    border-right: 1px solid #e2e6ea;
+    overflow-y: auto;
+    position: sticky;
+    top: 52px;
+    max-height: calc(100vh - 52px);
+  }
+  .sidebar-header {
+    padding: 16px 18px 10px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: #5b6470;
+    border-bottom: 1px solid #f0f0f0;
+  }
+  .entity-card {
+    padding: 13px 18px;
+    border-bottom: 1px solid #f0f2f5;
+    cursor: pointer;
+    transition: background 0.15s;
+    position: relative;
+  }
+  .entity-card:hover { background: #f7f9fc; }
+  .entity-card.selected {
+    background: #eef6ff;
+    border-left: 3px solid #003087;
+  }
+  .entity-card.selected .entity-name { color: #003087; }
+  .entity-num {
+    font-size: 10px;
+    font-weight: 700;
+    color: #aab4c4;
+    letter-spacing: 0.5px;
+    margin-bottom: 2px;
+  }
+  .entity-name {
+    font-size: 13px;
+    font-weight: 700;
+    color: #1a1a2e;
+    margin-bottom: 2px;
+  }
+  .entity-desc-short {
+    font-size: 11px;
+    color: #7a8694;
+    margin-bottom: 8px;
+    line-height: 1.4;
+  }
+  .coverage-bar-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 5px;
+  }
+  .coverage-bar {
+    flex: 1;
+    height: 5px;
+    background: #eee;
+    border-radius: 3px;
+    overflow: hidden;
+    display: flex;
+  }
+  .cb-active { background: #0f7b3a; }
+  .cb-partial { background: #b85c00; }
+  .cb-planned { background: #ccd0d5; }
+  .coverage-counts {
+    font-size: 10px;
+    color: #5b6470;
+  }
+
+  /* ─── Right Panel ─── */
+  .right-panel {
+    padding: 28px 32px;
+    overflow-x: hidden;
+  }
+  .panel-header {
+    margin-bottom: 20px;
+  }
+  .panel-entity-num {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: #003087;
+    margin-bottom: 4px;
+  }
+  .panel-entity-name {
+    font-size: 22px;
+    font-weight: 700;
+    color: #1a1a2e;
+    margin-bottom: 4px;
+  }
+  .panel-entity-desc {
+    font-size: 13px;
+    color: #5b6470;
+    margin-bottom: 16px;
+  }
+
+  /* ─── Filter Row ─── */
+  .filter-row {
+    display: flex;
+    gap: 24px;
+    align-items: center;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+  }
+  .filter-group {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .filter-label {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: #7a8694;
+    margin-right: 2px;
+  }
+  .filter-pill {
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1.5px solid #dde1e7;
+    background: #fff;
+    color: #5b6470;
+    transition: all 0.15s;
+  }
+  .filter-pill:hover { border-color: #aab4c4; color: #1a1a2e; }
+  .filter-pill.active-filter { background: #1a1a2e; color: #fff; border-color: #1a1a2e; }
+  .filter-pill.status-active-f.active-filter { background: #0f7b3a; border-color: #0f7b3a; }
+  .filter-pill.status-partial-f.active-filter { background: #b85c00; border-color: #b85c00; }
+  .filter-pill.status-planned-f.active-filter { background: #5b6470; border-color: #5b6470; }
+  .filter-pill.dlp-auh12.active-filter { background: #460073; border-color: #460073; }
+  .filter-pill.dlp-prp10.active-filter { background: #003087; border-color: #003087; }
+  .filter-pill.dlp-dup01.active-filter { background: #b85c00; border-color: #b85c00; }
+  .filter-pill.dlp-clh130.active-filter { background: #0f7b3a; border-color: #0f7b3a; }
+
+  /* ─── Field Table ─── */
+  .field-table-wrap {
+    background: #fff;
+    border-radius: 10px;
+    box-shadow: 0 1px 6px rgba(0,0,0,0.07);
+    overflow: hidden;
+    border: 1px solid #e2e6ea;
+  }
+  .field-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .field-table thead tr {
+    background: #f5f7fa;
+    border-bottom: 2px solid #e2e6ea;
+  }
+  .field-table th {
+    padding: 10px 14px;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: #5b6470;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+  }
+  .field-table th:hover { color: #1a1a2e; }
+  .field-table th .sort-icon { margin-left: 4px; opacity: 0.4; }
+  .field-table th.sorted .sort-icon { opacity: 1; color: #003087; }
+  .field-table tbody tr {
+    border-bottom: 1px solid #f0f2f5;
+    transition: background 0.1s;
+  }
+  .field-table tbody tr:last-child { border-bottom: none; }
+  .field-table tbody tr:hover { background: #f7f9fc; }
+  .field-table tbody tr.row-active { border-left: 3px solid #0f7b3a; }
+  .field-table tbody tr.row-partial { border-left: 3px solid #b85c00; }
+  .field-table tbody tr.row-planned { border-left: 3px solid #dde1e7; opacity: 0.8; }
+  .field-table td {
+    padding: 9px 14px;
+    font-size: 13px;
+    vertical-align: middle;
+  }
+  .td-num { color: #aab4c4; font-size: 11px; font-weight: 600; width: 36px; }
+  .field-name-code {
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #1a1a2e;
+  }
+  .type-badge {
+    display: inline-block;
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 11px;
+    background: #eef2ff;
+    color: #3730a3;
+    padding: 1px 7px;
+    border-radius: 4px;
+  }
+  .status-pill {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 10px;
+    border-radius: 20px;
+    letter-spacing: 0.4px;
+  }
+  .pill-active { background: #e8f5ed; color: #0f7b3a; }
+  .pill-partial { background: #fff3e0; color: #b85c00; }
+  .pill-planned { background: #f0f0f0; color: #5b6470; }
+  .dlp-tags { display: flex; gap: 4px; flex-wrap: wrap; }
+  .dlp-tag {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 4px;
+    letter-spacing: 0.3px;
+  }
+  .tag-auh12 { background: #f3e8ff; color: #460073; }
+  .tag-prp10 { background: #e8f0ff; color: #003087; }
+  .tag-dup01 { background: #fff3e0; color: #b85c00; }
+  .tag-clh130 { background: #e8f5ed; color: #0f7b3a; }
+  .no-results {
+    text-align: center;
+    padding: 40px;
+    color: #aab4c4;
+    font-size: 13px;
+  }
+  .field-count-info {
+    font-size: 12px;
+    color: #7a8694;
+    margin-bottom: 10px;
+  }
+
+  /* ─── Matrix Section ─── */
+  .matrix-section {
+    padding: 40px 32px;
+    background: #fff;
+    border-top: 1px solid #e2e6ea;
+  }
+  .section-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: #1a1a2e;
+    margin-bottom: 4px;
+  }
+  .section-sub {
+    font-size: 13px;
+    color: #7a8694;
+    margin-bottom: 24px;
+  }
+  .matrix-wrap {
+    overflow-x: auto;
+  }
+  .matrix-table {
+    border-collapse: collapse;
+    width: 100%;
+    min-width: 900px;
+  }
+  .matrix-table th, .matrix-table td {
+    padding: 9px 12px;
+    text-align: center;
+    font-size: 12px;
+  }
+  .matrix-table thead tr:first-child th {
+    background: #1a1a2e;
+    color: #fff;
+    font-weight: 700;
+    font-size: 13px;
+    text-align: left;
+    padding: 12px 16px;
+  }
+  .matrix-table thead tr:last-child th {
+    background: #f5f7fa;
+    color: #5b6470;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border-bottom: 2px solid #e2e6ea;
+    vertical-align: bottom;
+    padding: 8px 6px;
+    writing-mode: horizontal-tb;
+  }
+  .dlp-row-label {
+    background: #f5f7fa;
+    font-weight: 700;
+    font-size: 12px;
+    text-align: left;
+    padding: 10px 16px;
+    border-right: 2px solid #e2e6ea;
+    white-space: nowrap;
+  }
+  .matrix-table tbody tr { border-bottom: 1px solid #f0f2f5; }
+  .matrix-table tbody tr:hover { background: #fafbfc; }
+  .matrix-cell { vertical-align: middle; }
+  .cell-pill {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .cell-green { background: #e8f5ed; color: #0f7b3a; }
+  .cell-amber { background: #fff3e0; color: #b85c00; }
+  .cell-none { color: #ccd0d5; }
+  .dlp-label-auh12 { color: #460073; }
+  .dlp-label-prp10 { color: #003087; }
+  .dlp-label-dup01 { color: #b85c00; }
+  .dlp-label-clh130 { color: #0f7b3a; }
+
+  /* ─── Legend ─── */
+  .legend-row {
+    display: flex;
+    gap: 24px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+    align-items: center;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    color: #5b6470;
+  }
+  .legend-dot {
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  /* ─── Footer ─── */
+  .footer {
+    background: #1a1a2e;
+    color: #aab4c4;
+    padding: 24px 40px;
+    font-size: 12px;
+    line-height: 1.7;
+  }
+  .footer-note {
+    max-width: 900px;
+  }
+  .footer-note strong { color: #fff; }
+
+  /* ─── Scrollbar ─── */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #ccd0d5; border-radius: 3px; }
+
+  /* ─── Animations ─── */
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .fade-in { animation: fadeIn 0.2s ease-out; }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav class="top-nav">
+  <div class="nav-brand">
+    <span class="kp-badge">KP</span>
+    Claims Advisor — Standard Data Model
+  </div>
+  <ul class="nav-links">
+    <li><a href="#entities">Entities</a></li>
+    <li><a href="#matrix">DLP Matrix</a></li>
+    <li><a href="#footer-note">Coverage Notes</a></li>
+  </ul>
+</nav>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-label">KP Claims Advisor · PoC v2.0 (Agent Version)</div>
+  <h1>Standard Data Model<br><span>Field Coverage Reference</span></h1>
+  <div class="hero-sub">14 canonical entities · Mapped to DLP implementation status · AUH12 / PRP10 / DUP01 / CLH130</div>
+  <div class="stat-bar" id="statBar">
+    <div class="stat-chip">
+      <div class="num" id="statEntities">14</div>
+      <div class="lbl">Entities</div>
+    </div>
+    <div class="stat-chip">
+      <div class="num" id="statTotal">—</div>
+      <div class="lbl">Total Fields</div>
+    </div>
+    <div class="stat-chip active">
+      <div class="num" id="statActive">—</div>
+      <div class="lbl">Active Fields</div>
+    </div>
+    <div class="stat-chip partial">
+      <div class="num" id="statPartial">—</div>
+      <div class="lbl">Partial Fields</div>
+    </div>
+    <div class="stat-chip planned">
+      <div class="num" id="statPlanned">—</div>
+      <div class="lbl">Planned Fields</div>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN LAYOUT -->
+<div class="main-layout" id="entities">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-header">14 Entities</div>
+    <div id="entityList"></div>
+  </aside>
+
+  <!-- RIGHT PANEL -->
+  <section class="right-panel">
+    <div class="panel-header" id="panelHeader"></div>
+
+    <div class="filter-row">
+      <div class="filter-group">
+        <span class="filter-label">Status</span>
+        <button class="filter-pill active-filter" data-sfilter="ALL" onclick="setStatusFilter('ALL',this)">All</button>
+        <button class="filter-pill status-active-f" data-sfilter="ACTIVE" onclick="setStatusFilter('ACTIVE',this)">Active</button>
+        <button class="filter-pill status-partial-f" data-sfilter="PARTIAL" onclick="setStatusFilter('PARTIAL',this)">Partial</button>
+        <button class="filter-pill status-planned-f" data-sfilter="PLANNED" onclick="setStatusFilter('PLANNED',this)">Planned</button>
+      </div>
+      <div class="filter-group">
+        <span class="filter-label">DLP</span>
+        <button class="filter-pill active-filter" data-dfilter="ALL" onclick="setDlpFilter('ALL',this)">All</button>
+        <button class="filter-pill dlp-auh12" data-dfilter="AUH12" onclick="setDlpFilter('AUH12',this)">AUH12</button>
+        <button class="filter-pill dlp-prp10" data-dfilter="PRP10" onclick="setDlpFilter('PRP10',this)">PRP10</button>
+        <button class="filter-pill dlp-dup01" data-dfilter="DUP01" onclick="setDlpFilter('DUP01',this)">DUP01</button>
+        <button class="filter-pill dlp-clh130" data-dfilter="CLH130" onclick="setDlpFilter('CLH130',this)">CLH130</button>
+      </div>
+    </div>
+
+    <div class="field-count-info" id="fieldCountInfo"></div>
+    <div class="field-table-wrap">
+      <table class="field-table" id="fieldTable">
+        <thead>
+          <tr>
+            <th class="td-num" onclick="sortTable('idx')"># <span class="sort-icon">↕</span></th>
+            <th onclick="sortTable('name')">Field Name <span class="sort-icon">↕</span></th>
+            <th onclick="sortTable('type')">Type <span class="sort-icon">↕</span></th>
+            <th onclick="sortTable('desc')">Description <span class="sort-icon">↕</span></th>
+            <th onclick="sortTable('status')">Status <span class="sort-icon">↕</span></th>
+            <th>DLPs</th>
+          </tr>
+        </thead>
+        <tbody id="fieldTableBody"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<!-- DLP COVERAGE MATRIX -->
+<div class="matrix-section" id="matrix">
+  <div class="section-title">DLP Coverage Matrix</div>
+  <div class="section-sub">Active fields per entity, broken down by Decision Logic Procedure. Green = active fields present, Amber = partial/referenced only.</div>
+  <div class="legend-row">
+    <div class="legend-item"><div class="legend-dot" style="background:#0f7b3a"></div> Active fields</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#b85c00"></div> Partial (referenced, not in data model)</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#ccd0d5"></div> No coverage</div>
+  </div>
+  <div class="matrix-wrap">
+    <table class="matrix-table" id="matrixTable"></table>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<div class="footer" id="footer-note">
+  <div class="footer-note">
+    <strong>Coverage Note:</strong> This data model represents the standard fields for a production claims processing system.
+    <strong style="color:#4cde89">Green (ACTIVE)</strong> fields are actively implemented in the KP Claims Advisor PoC v2.0 (Agent Version).
+    <strong style="color:#ffab40">Amber (PARTIAL)</strong> fields are referenced in DLP logic but require data model expansion.
+    <strong style="color:#78909c">Gray (PLANNED)</strong> fields are planned for production build-out.
+    &nbsp;·&nbsp; Generated: June 2026 &nbsp;·&nbsp; KP Claims Advisor — Internal Reference Only
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// DATA MODEL
+// ═══════════════════════════════════════════════════════════
+const ENTITIES = [
+  {
+    id: 1,
+    name: "CLAIM_HEADER",
+    shortDesc: "Primary claim record, one per submitted claim",
+    fullDesc: "The primary claim record. One record per submitted claim.",
+    fields: [
+      { name:"claim_id",           type:"VARCHAR",   desc:"Internal unique claim identifier",                                          status:"ACTIVE",   dlps:["AUH12","PRP10","DUP01","CLH130"] },
+      { name:"claim_number",       type:"VARCHAR",   desc:"External payer-facing claim number",                                        status:"ACTIVE",   dlps:["AUH12","PRP10","DUP01","CLH130"] },
+      { name:"claim_form",         type:"VARCHAR",   desc:"Form type: CMS-1500 (professional) or UB-04 (institutional)",              status:"ACTIVE",   dlps:["AUH12","PRP10","DUP01","CLH130"] },
+      { name:"submission_date",    type:"DATE",      desc:"Date claim was submitted by provider",                                      status:"PLANNED",  dlps:[] },
+      { name:"received_date",      type:"DATE",      desc:"Date claim was received by payer",                                          status:"PLANNED",  dlps:[] },
+      { name:"processed_date",     type:"DATE",      desc:"Date claim was adjudicated",                                                status:"PLANNED",  dlps:[] },
+      { name:"claim_status",       type:"VARCHAR",   desc:"Current processing status (Pended, Adjudicated, Denied)",                  status:"PARTIAL",  dlps:["AUH12","PRP10"] },
+      { name:"claim_type",         type:"VARCHAR",   desc:"Original / Replacement / Void",                                            status:"PARTIAL",  dlps:["DUP01"] },
+      { name:"frequency_code",     type:"VARCHAR",   desc:"CMS claim frequency code (1=Original, 7=Replacement, 8=Void)",             status:"PLANNED",  dlps:[] },
+      { name:"dos_from",           type:"DATE",      desc:"Date of service start",                                                     status:"ACTIVE",   dlps:["AUH12","PRP10","DUP01","CLH130"] },
+      { name:"dos_to",             type:"DATE",      desc:"Date of service end",                                                       status:"ACTIVE",   dlps:["AUH12","PRP10","DUP01","CLH130"] },
+      { name:"billed_amount",      type:"DECIMAL",   desc:"Total billed amount on the claim",                                         status:"ACTIVE",   dlps:["PRP10","DUP01"] },
+      { name:"allowed_amount",     type:"DECIMAL",   desc:"Contractually allowed amount after pricing",                               status:"PLANNED",  dlps:[] },
+      { name:"paid_amount",        type:"DECIMAL",   desc:"Final payment amount after COB and adjudication",                          status:"PLANNED",  dlps:[] },
+      { name:"region",             type:"VARCHAR",   desc:"KP market region (NCAL, SCAL, Colorado, etc.)",                           status:"ACTIVE",   dlps:["AUH12","CLH130"] },
+      { name:"lob",                type:"VARCHAR",   desc:"Line of Business: Commercial, Medicare, Medicaid, Medi-Cal",               status:"ACTIVE",   dlps:["AUH12","PRP10","CLH130"] },
+      { name:"claim_trait",        type:"VARCHAR",   desc:"Internal routing trait code (e.g., CLI19)",                               status:"ACTIVE",   dlps:["AUH12"] },
+      { name:"group_number",       type:"VARCHAR",   desc:"Employer group number",                                                    status:"ACTIVE",   dlps:["AUH12"] },
+      { name:"info_codes",         type:"VARCHAR[]", desc:"Informational flag codes (CGD01, CLP23, DUP-EXACT, COB-VFD, etc.)",       status:"ACTIVE",   dlps:["AUH12","PRP10","DUP01","CLH130"] },
+      { name:"hold_codes",         type:"VARCHAR[]", desc:"Active hold/suspend codes pending resolution (AUH12, PRP10, etc.)",       status:"ACTIVE",   dlps:["AUH12","PRP10","DUP01","CLH130"] },
+      { name:"original_claim_ref", type:"VARCHAR",   desc:"Reference to the original claim for replacements",                        status:"PARTIAL",  dlps:["DUP01"] },
+      { name:"pos_code",           type:"VARCHAR",   desc:"Place of Service code (11=Office, 21=Inpatient, 23=ER, etc.)",            status:"ACTIVE",   dlps:["AUH12"] },
+      { name:"pos_zip",            type:"VARCHAR",   desc:"ZIP code of place of service",                                             status:"ACTIVE",   dlps:["AUH12"] },
+    ]
+  },
+  {
+    id: 2,
+    name: "CLAIM_LINE",
+    shortDesc: "Service line items — one claim has multiple lines",
+    fullDesc: "Individual service line items on a claim. One claim can have multiple lines.",
+    fields: [
+      { name:"line_id",              type:"VARCHAR",  desc:"Unique service line identifier",                              status:"PLANNED",  dlps:[] },
+      { name:"claim_id",             type:"VARCHAR",  desc:"Parent claim reference",                                     status:"PLANNED",  dlps:[] },
+      { name:"line_number",          type:"INTEGER",  desc:"Service line sequence number",                               status:"PLANNED",  dlps:[] },
+      { name:"line_cpt",             type:"VARCHAR",  desc:"CPT procedure code",                                         status:"ACTIVE",   dlps:["AUH12","PRP10","DUP01"] },
+      { name:"line_rev_code",        type:"VARCHAR",  desc:"Revenue code (UB-04 institutional claims; 0451=ER)",         status:"ACTIVE",   dlps:["AUH12","PRP10"] },
+      { name:"hcpcs_code",           type:"VARCHAR",  desc:"HCPCS Level II code for supplies/equipment",                 status:"PLANNED",  dlps:[] },
+      { name:"modifier_1",           type:"VARCHAR",  desc:"CPT/HCPCS modifier code 1",                                  status:"PLANNED",  dlps:[] },
+      { name:"modifier_2",           type:"VARCHAR",  desc:"CPT/HCPCS modifier code 2",                                  status:"PLANNED",  dlps:[] },
+      { name:"line_units",           type:"DECIMAL",  desc:"Units of service rendered",                                  status:"ACTIVE",   dlps:["PRP10","DUP01"] },
+      { name:"line_charge",          type:"DECIMAL",  desc:"Billed charge for this service line",                        status:"ACTIVE",   dlps:["AUH12","PRP10","DUP01"] },
+      { name:"line_allowed",         type:"DECIMAL",  desc:"Allowed amount for this line",                               status:"PLANNED",  dlps:[] },
+      { name:"line_paid",            type:"DECIMAL",  desc:"Paid amount for this line",                                  status:"PLANNED",  dlps:[] },
+      { name:"line_denial_code",     type:"VARCHAR",  desc:"Denial reason code for this specific line",                  status:"PLANNED",  dlps:[] },
+      { name:"ndc_code",             type:"VARCHAR",  desc:"National Drug Code for pharmacy line items",                 status:"PLANNED",  dlps:[] },
+      { name:"rendering_provider_id",type:"VARCHAR",  desc:"Provider who actually rendered the service",                status:"PLANNED",  dlps:[] },
+    ]
+  },
+  {
+    id: 3,
+    name: "MEMBER",
+    shortDesc: "Enrolled health plan member / patient",
+    fullDesc: "Enrolled health plan member / patient.",
+    fields: [
+      { name:"member_id",          type:"VARCHAR",  desc:"Unique member identifier",                                  status:"ACTIVE",   dlps:["AUH12","PRP10","DUP01","CLH130"] },
+      { name:"member_name",        type:"VARCHAR",  desc:"Member full name",                                          status:"ACTIVE",   dlps:["AUH12","PRP10","DUP01","CLH130"] },
+      { name:"member_dob",         type:"DATE",     desc:"Date of birth",                                             status:"ACTIVE",   dlps:["AUH12","PRP10","DUP01","CLH130"] },
+      { name:"gender",             type:"VARCHAR",  desc:"Member gender (M/F/X)",                                     status:"PLANNED",  dlps:[] },
+      { name:"ssn_last4",          type:"VARCHAR",  desc:"Last 4 of SSN (masked)",                                   status:"PLANNED",  dlps:[] },
+      { name:"address_line1",      type:"VARCHAR",  desc:"Mailing address",                                           status:"PLANNED",  dlps:[] },
+      { name:"city",               type:"VARCHAR",  desc:"City",                                                      status:"PLANNED",  dlps:[] },
+      { name:"state",              type:"VARCHAR",  desc:"State",                                                     status:"PLANNED",  dlps:[] },
+      { name:"zip",                type:"VARCHAR",  desc:"ZIP code",                                                  status:"PLANNED",  dlps:[] },
+      { name:"phone",              type:"VARCHAR",  desc:"Contact phone number",                                      status:"PLANNED",  dlps:[] },
+      { name:"subscriber_id",      type:"VARCHAR",  desc:"ID of the primary subscriber if dependent",                status:"PLANNED",  dlps:[] },
+      { name:"relationship_code",  type:"VARCHAR",  desc:"Relationship to subscriber (self/spouse/child)",           status:"PLANNED",  dlps:[] },
+      { name:"eligibility_start",  type:"DATE",     desc:"Coverage effective start date",                            status:"PARTIAL",  dlps:["AUH12","CLH130"] },
+      { name:"eligibility_end",    type:"DATE",     desc:"Coverage effective end date",                              status:"PARTIAL",  dlps:["AUH12","CLH130"] },
+      { name:"plan_id",            type:"VARCHAR",  desc:"Health plan identifier",                                   status:"PLANNED",  dlps:[] },
+    ]
+  },
+  {
+    id: 4,
+    name: "PROVIDER",
+    shortDesc: "Billing, rendering, and attending provider records",
+    fullDesc: "Billing, rendering, and attending provider records.",
+    fields: [
+      { name:"provider_id",          type:"VARCHAR",  desc:"Internal provider identifier",                                    status:"ACTIVE",   dlps:["AUH12","CLH130"] },
+      { name:"provider_name",        type:"VARCHAR",  desc:"Provider name or practice name",                                  status:"ACTIVE",   dlps:["AUH12","PRP10","DUP01","CLH130"] },
+      { name:"npi",                  type:"VARCHAR",  desc:"National Provider Identifier (10-digit)",                         status:"ACTIVE",   dlps:["AUH12"] },
+      { name:"tin",                  type:"VARCHAR",  desc:"Tax Identification Number",                                       status:"ACTIVE",   dlps:["AUH12"] },
+      { name:"specialty",            type:"VARCHAR",  desc:"Medical specialty (e.g., Internal Medicine, Cardiology)",        status:"ACTIVE",   dlps:["AUH12"] },
+      { name:"provider_type",        type:"VARCHAR",  desc:"Individual vs. Group vs. Facility",                              status:"PLANNED",  dlps:[] },
+      { name:"network",              type:"VARCHAR",  desc:"Network identifier (KFHP, etc.)",                               status:"ACTIVE",   dlps:["AUH12"] },
+      { name:"network_level",        type:"INTEGER",  desc:"Network tier level (e.g., 20 = in-network)",                    status:"ACTIVE",   dlps:["AUH12"] },
+      { name:"contracted_status",    type:"VARCHAR",  desc:"Contracted vs. Non-Contracted",                                  status:"ACTIVE",   dlps:["AUH12"] },
+      { name:"state",                type:"VARCHAR",  desc:"State of licensure / practice",                                  status:"ACTIVE",   dlps:["AUH12"] },
+      { name:"license_number",       type:"VARCHAR",  desc:"State medical license number",                                   status:"PLANNED",  dlps:[] },
+      { name:"credentialing_status", type:"VARCHAR",  desc:"Credentialing: Active / Pending / Expired",                     status:"PLANNED",  dlps:[] },
+      { name:"address",              type:"VARCHAR",  desc:"Practice address",                                               status:"PLANNED",  dlps:[] },
+      { name:"taxonomy_code",        type:"VARCHAR",  desc:"Provider taxonomy classification code",                          status:"PLANNED",  dlps:[] },
+    ]
+  },
+  {
+    id: 5,
+    name: "VENDOR_FACILITY",
+    shortDesc: "Facility or vendor submitting the claim",
+    fullDesc: "Facility or vendor submitting the claim (may differ from rendering provider).",
+    fields: [
+      { name:"vendor_id",               type:"VARCHAR",  desc:"Internal vendor identifier",                              status:"ACTIVE",   dlps:["AUH12","PRP10","DUP01"] },
+      { name:"vendor_name",             type:"VARCHAR",  desc:"Vendor or facility name",                                 status:"ACTIVE",   dlps:["AUH12","PRP10","DUP01"] },
+      { name:"tin",                     type:"VARCHAR",  desc:"Tax Identification Number",                               status:"ACTIVE",   dlps:["AUH12"] },
+      { name:"npi",                     type:"VARCHAR",  desc:"Facility NPI",                                            status:"PLANNED",  dlps:[] },
+      { name:"facility_type",           type:"VARCHAR",  desc:"Hospital / ASC / Lab / SNF / Home Health",               status:"PLANNED",  dlps:[] },
+      { name:"pos_code",                type:"VARCHAR",  desc:"Default Place of Service for this vendor",               status:"ACTIVE",   dlps:["AUH12"] },
+      { name:"pos_zip",                 type:"VARCHAR",  desc:"ZIP code of facility",                                    status:"ACTIVE",   dlps:["AUH12"] },
+      { name:"contracted_status",       type:"VARCHAR",  desc:"Contracted vs. Out-of-Network",                          status:"PARTIAL",  dlps:["AUH12","PRP10"] },
+      { name:"region",                  type:"VARCHAR",  desc:"KP market region the vendor operates in",                status:"PLANNED",  dlps:[] },
+      { name:"accreditation_status",    type:"VARCHAR",  desc:"JCAHO / NCQA accreditation status",                      status:"PLANNED",  dlps:[] },
+      { name:"encounter_vendor_flag",   type:"BOOLEAN",  desc:"Whether this is a KP encounter-billed vendor",           status:"PARTIAL",  dlps:["PRP10"] },
+      { name:"billing_address",         type:"VARCHAR",  desc:"Billing address",                                         status:"PLANNED",  dlps:[] },
+    ]
+  },
+  {
+    id: 6,
+    name: "AUTHORIZATION",
+    shortDesc: "Prior authorization records requiring pre-approval",
+    fullDesc: "Prior authorization records for services requiring pre-approval.",
+    fields: [
+      { name:"auth_id",               type:"VARCHAR",   desc:"Internal authorization identifier",                          status:"ACTIVE",   dlps:["AUH12"] },
+      { name:"auth_number",           type:"VARCHAR",   desc:"External referral/auth number",                              status:"ACTIVE",   dlps:["AUH12"] },
+      { name:"member_id",             type:"VARCHAR",   desc:"Member the auth covers",                                     status:"ACTIVE",   dlps:["AUH12"] },
+      { name:"vendor_id",             type:"VARCHAR",   desc:"Vendor authorized to render service",                       status:"ACTIVE",   dlps:["AUH12"] },
+      { name:"provider_id",           type:"VARCHAR",   desc:"Rendering provider on the auth",                            status:"ACTIVE",   dlps:["AUH12"] },
+      { name:"pos_code",              type:"VARCHAR",   desc:"Place of service on the auth",                              status:"ACTIVE",   dlps:["AUH12"] },
+      { name:"auth_status",           type:"VARCHAR",   desc:"Authorized / Closed / Pending / Denied",                   status:"ACTIVE",   dlps:["AUH12"] },
+      { name:"auth_start_date",       type:"DATE",      desc:"Authorization valid from date",                             status:"ACTIVE",   dlps:["AUH12"] },
+      { name:"auth_end_date",         type:"DATE",      desc:"Authorization valid through date",                          status:"ACTIVE",   dlps:["AUH12"] },
+      { name:"counters_authorized",   type:"INTEGER",   desc:"Total authorized visits/units",                             status:"ACTIVE",   dlps:["AUH12"] },
+      { name:"counters_remaining",    type:"INTEGER",   desc:"Remaining authorized visits/units",                         status:"ACTIVE",   dlps:["AUH12"] },
+      { name:"referral_type",         type:"VARCHAR",   desc:"External Professional / External Facility / TPMG",          status:"ACTIVE",   dlps:["AUH12"] },
+      { name:"ip_op_flag",            type:"VARCHAR",   desc:"Inpatient (IP) or Outpatient (OP) auth",                   status:"ACTIVE",   dlps:["AUH12"] },
+      { name:"managed_by_kppa_flag",  type:"BOOLEAN",   desc:"Whether managed by KP Physician Advisors",                 status:"ACTIVE",   dlps:["AUH12"] },
+      { name:"authorized_cpts",       type:"VARCHAR[]", desc:"List of CPT codes covered under this auth",                status:"ACTIVE",   dlps:["AUH12"] },
+      { name:"note_text",             type:"VARCHAR",   desc:"Clinical notes attached to the authorization",              status:"ACTIVE",   dlps:["AUH12"] },
+      { name:"auth_type",             type:"VARCHAR",   desc:"Type of auth: Medical / Behavioral / Pharmacy / DME",      status:"PLANNED",  dlps:[] },
+      { name:"clinical_criteria",     type:"VARCHAR",   desc:"Criteria used to approve (InterQual, MCG)",                status:"PLANNED",  dlps:[] },
+    ]
+  },
+  {
+    id: 7,
+    name: "AUTH_EXCEPTION_LIST",
+    shortDesc: "Vendors exempt from standard authorization requirements",
+    fullDesc: "Vendors/services that are exempt from standard authorization requirements.",
+    fields: [
+      { name:"exception_id",      type:"VARCHAR",  desc:"Unique exception record identifier",                        status:"ACTIVE",   dlps:["AUH12"] },
+      { name:"vendor_name",       type:"VARCHAR",  desc:"Name of the exempted vendor",                              status:"ACTIVE",   dlps:["AUH12"] },
+      { name:"tin",               type:"VARCHAR",  desc:"Vendor Tax Identification Number",                         status:"ACTIVE",   dlps:["AUH12"] },
+      { name:"service_category",  type:"VARCHAR",  desc:"Clinical service category (e.g., Dialysis Lab, ER Medicine)", status:"ACTIVE",  dlps:["AUH12"] },
+      { name:"effective_from",    type:"DATE",     desc:"Start date of the exception",                              status:"ACTIVE",   dlps:["AUH12"] },
+      { name:"effective_to",      type:"DATE",     desc:"End date of the exception",                                status:"ACTIVE",   dlps:["AUH12"] },
+      { name:"region",            type:"VARCHAR",  desc:"KP market region where exception applies",                status:"ACTIVE",   dlps:["AUH12"] },
+      { name:"exception_reason",  type:"VARCHAR",  desc:"Business reason for the exception",                       status:"PLANNED",  dlps:[] },
+    ]
+  },
+  {
+    id: 8,
+    name: "PAYER_PLAN",
+    shortDesc: "Health plan and payer configuration data",
+    fullDesc: "Health plan and payer configuration data.",
+    fields: [
+      { name:"payer_id",             type:"VARCHAR",  desc:"Unique payer identifier",                                      status:"PLANNED",  dlps:[] },
+      { name:"payer_name",           type:"VARCHAR",  desc:"Payer name (e.g., Kaiser Permanente, Cigna)",                 status:"PARTIAL",  dlps:["AUH12","PRP10"] },
+      { name:"plan_id",              type:"VARCHAR",  desc:"Specific plan identifier",                                     status:"PLANNED",  dlps:[] },
+      { name:"plan_type",            type:"VARCHAR",  desc:"HMO / PPO / EPO / HDHP",                                      status:"PLANNED",  dlps:[] },
+      { name:"lob",                  type:"VARCHAR",  desc:"Line of Business: Commercial / Medicare / Medicaid",          status:"ACTIVE",   dlps:["AUH12","PRP10","CLH130"] },
+      { name:"group_number",         type:"VARCHAR",  desc:"Employer group identifier",                                   status:"ACTIVE",   dlps:["AUH12"] },
+      { name:"contract_type",        type:"VARCHAR",  desc:"Capitation / Fee-for-Service / Value-Based",                  status:"PLANNED",  dlps:[] },
+      { name:"pricing_methodology",  type:"VARCHAR",  desc:"Contracted rate basis (% of Medicare, billed charges)",      status:"PARTIAL",  dlps:["PRP10"] },
+      { name:"cigna_pricing_flag",   type:"BOOLEAN",  desc:"Whether Cigna pricing rules apply (CGD01)",                  status:"ACTIVE",   dlps:["AUH12"] },
+      { name:"effective_date",       type:"DATE",     desc:"Plan effective date",                                         status:"PLANNED",  dlps:[] },
+    ]
+  },
+  {
+    id: 9,
+    name: "DIAGNOSIS",
+    shortDesc: "ICD diagnosis codes attached to a claim",
+    fullDesc: "ICD diagnosis codes attached to a claim.",
+    fields: [
+      { name:"diagnosis_id",    type:"VARCHAR",  desc:"Unique diagnosis record identifier",                  status:"PLANNED",  dlps:[] },
+      { name:"claim_id",        type:"VARCHAR",  desc:"Parent claim reference",                             status:"PLANNED",  dlps:[] },
+      { name:"icd_code",        type:"VARCHAR",  desc:"ICD-10-CM diagnosis code",                           status:"PLANNED",  dlps:[] },
+      { name:"icd_version",     type:"VARCHAR",  desc:"ICD version (10 standard; future ICD-11)",           status:"PLANNED",  dlps:[] },
+      { name:"diagnosis_type",  type:"VARCHAR",  desc:"Principal / Secondary / Admitting / E-code",        status:"PLANNED",  dlps:[] },
+      { name:"poa_flag",        type:"VARCHAR",  desc:"Present on Admission flag (Y/N/U/W)",               status:"PLANNED",  dlps:[] },
+      { name:"sequence_number", type:"INTEGER",  desc:"Diagnosis reporting sequence",                       status:"PLANNED",  dlps:[] },
+      { name:"chronic_flag",    type:"BOOLEAN",  desc:"Whether diagnosis is a chronic condition",           status:"PLANNED",  dlps:[] },
+    ]
+  },
+  {
+    id: 10,
+    name: "HOLD_WORKFLOW",
+    shortDesc: "Tracks active holds and resolution workflow",
+    fullDesc: "Tracks active holds and their resolution workflow.",
+    fields: [
+      { name:"hold_id",           type:"VARCHAR",  desc:"Unique hold record identifier",                                       status:"PLANNED",  dlps:[] },
+      { name:"claim_id",          type:"VARCHAR",  desc:"Claim this hold applies to",                                         status:"PLANNED",  dlps:[] },
+      { name:"hold_code",         type:"VARCHAR",  desc:"Hold/suspend code (AUH12, PRP10, DUP01, CLH130)",                   status:"ACTIVE",   dlps:["AUH12","PRP10","DUP01","CLH130"] },
+      { name:"hold_reason",       type:"VARCHAR",  desc:"Plain-language description of why the claim is held",               status:"PLANNED",  dlps:[] },
+      { name:"hold_date",         type:"DATE",     desc:"Date hold was placed",                                               status:"PLANNED",  dlps:[] },
+      { name:"resolution_date",   type:"DATE",     desc:"Date hold was resolved",                                             status:"PLANNED",  dlps:[] },
+      { name:"resolution_action", type:"VARCHAR",  desc:"Action taken: Linked / Denied / Routed / Overridden",               status:"ACTIVE",   dlps:["AUH12","PRP10","DUP01","CLH130"] },
+      { name:"assigned_queue",    type:"VARCHAR",  desc:"Queue the hold was routed to",                                       status:"PARTIAL",  dlps:["AUH12","PRP10"] },
+      { name:"assigned_examiner", type:"VARCHAR",  desc:"Examiner ID assigned to the hold",                                  status:"PLANNED",  dlps:[] },
+      { name:"sla_due_date",      type:"DATE",     desc:"SLA deadline for resolution",                                       status:"PLANNED",  dlps:[] },
+    ]
+  },
+  {
+    id: 11,
+    name: "ADJUDICATION",
+    shortDesc: "Final adjudication decision record for a claim",
+    fullDesc: "Final adjudication decision record for a claim.",
+    fields: [
+      { name:"adj_id",           type:"VARCHAR",  desc:"Unique adjudication record identifier",                            status:"PLANNED",  dlps:[] },
+      { name:"claim_id",         type:"VARCHAR",  desc:"Claim being adjudicated",                                         status:"PLANNED",  dlps:[] },
+      { name:"adjudication_date",type:"DATE",     desc:"Date adjudication decision was made",                             status:"PLANNED",  dlps:[] },
+      { name:"adjudicator_id",   type:"VARCHAR",  desc:"System or examiner ID who adjudicated",                          status:"PLANNED",  dlps:[] },
+      { name:"disposition",      type:"VARCHAR",  desc:"Final outcome: Paid / Denied / Partial Pay",                     status:"PLANNED",  dlps:[] },
+      { name:"denial_code",      type:"VARCHAR",  desc:"EOB denial reason code (AUD01, AUD02, CLP23, DUP01)",           status:"PARTIAL",  dlps:["AUH12","PRP10","DUP01","CLH130"] },
+      { name:"denial_reason",    type:"VARCHAR",  desc:"Plain-language denial explanation",                               status:"PLANNED",  dlps:[] },
+      { name:"allowed_amount",   type:"DECIMAL",  desc:"Contractually allowed amount",                                   status:"PLANNED",  dlps:[] },
+      { name:"paid_amount",      type:"DECIMAL",  desc:"Actual payment amount",                                          status:"PLANNED",  dlps:[] },
+      { name:"adjustment_reason",type:"VARCHAR",  desc:"PR/CO/OA adjustment reason code (ANSI X12)",                    status:"PLANNED",  dlps:[] },
+      { name:"cob_applied",      type:"BOOLEAN",  desc:"Whether COB adjustment was applied",                             status:"PLANNED",  dlps:[] },
+      { name:"appeal_deadline",  type:"DATE",     desc:"Date by which provider may appeal",                              status:"PLANNED",  dlps:[] },
+    ]
+  },
+  {
+    id: 12,
+    name: "COORDINATION_OF_BENEFITS",
+    shortDesc: "COB records tracking primary/secondary payer coordination",
+    fullDesc: "COB records tracking primary/secondary payer coordination.",
+    fields: [
+      { name:"cob_id",                  type:"VARCHAR",  desc:"Unique COB record identifier",                         status:"PLANNED",  dlps:[] },
+      { name:"member_id",               type:"VARCHAR",  desc:"Member with COB",                                      status:"PLANNED",  dlps:[] },
+      { name:"primary_payer_id",        type:"VARCHAR",  desc:"Primary payer identifier",                             status:"PARTIAL",  dlps:["CLH130"] },
+      { name:"secondary_payer_id",      type:"VARCHAR",  desc:"Secondary payer (KP in most cases)",                   status:"PLANNED",  dlps:[] },
+      { name:"cob_status",              type:"VARCHAR",  desc:"Verified / Pending / Unresolvable",                    status:"PARTIAL",  dlps:["CLH130"] },
+      { name:"verification_date",       type:"DATE",     desc:"Date COB information was verified",                    status:"PLANNED",  dlps:[] },
+      { name:"primary_eob_amount",      type:"DECIMAL",  desc:"Amount paid by primary payer",                        status:"PLANNED",  dlps:[] },
+      { name:"msp_flag",                type:"BOOLEAN",  desc:"Medicare as Secondary Payer flag",                     status:"PARTIAL",  dlps:["CLH130"] },
+      { name:"cob_type",                type:"VARCHAR",  desc:"COB type: Traditional / Carve-out / Non-duplication",  status:"PLANNED",  dlps:[] },
+      { name:"medicare_crossover_flag", type:"BOOLEAN",  desc:"Whether this is a Medicare crossover claim",           status:"PARTIAL",  dlps:["CLH130"] },
+    ]
+  },
+  {
+    id: 13,
+    name: "PAYMENT",
+    shortDesc: "Payment records and electronic fund transfers",
+    fullDesc: "Payment records and electronic fund transfers.",
+    fields: [
+      { name:"payment_id",      type:"VARCHAR",  desc:"Unique payment identifier",                status:"PLANNED",  dlps:[] },
+      { name:"claim_id",        type:"VARCHAR",  desc:"Claim this payment applies to",           status:"PLANNED",  dlps:[] },
+      { name:"payment_date",    type:"DATE",     desc:"Date payment was issued",                 status:"PLANNED",  dlps:[] },
+      { name:"payment_amount",  type:"DECIMAL",  desc:"Total payment amount",                    status:"PLANNED",  dlps:[] },
+      { name:"payment_method",  type:"VARCHAR",  desc:"Check / EFT / Virtual Card",             status:"PLANNED",  dlps:[] },
+      { name:"check_number",    type:"VARCHAR",  desc:"Check number (if paper)",                 status:"PLANNED",  dlps:[] },
+      { name:"eft_trace",       type:"VARCHAR",  desc:"EFT trace number (if electronic)",        status:"PLANNED",  dlps:[] },
+      { name:"remittance_id",   type:"VARCHAR",  desc:"ERA/835 remittance advice reference",     status:"PLANNED",  dlps:[] },
+    ]
+  },
+  {
+    id: 14,
+    name: "AUDIT_TRAIL",
+    shortDesc: "Immutable log of all actions taken on a claim",
+    fullDesc: "Immutable log of all actions taken on a claim.",
+    fields: [
+      { name:"audit_id",        type:"VARCHAR",    desc:"Unique audit entry identifier",                              status:"PLANNED",  dlps:[] },
+      { name:"claim_id",        type:"VARCHAR",    desc:"Claim this audit entry references",                         status:"PLANNED",  dlps:[] },
+      { name:"action_type",     type:"VARCHAR",    desc:"Action: Created / Edited / Held / Released / Denied / Promoted", status:"ACTIVE",   dlps:["AUH12","PRP10","DUP01","CLH130"] },
+      { name:"action_date",     type:"TIMESTAMP",  desc:"Timestamp of the action",                                   status:"PLANNED",  dlps:[] },
+      { name:"actor_id",        type:"VARCHAR",    desc:"User or system agent that took the action",                 status:"ACTIVE",   dlps:["AUH12"] },
+      { name:"before_state",    type:"JSON",       desc:"State of the record before the action",                    status:"PLANNED",  dlps:[] },
+      { name:"after_state",     type:"JSON",       desc:"State of the record after the action",                     status:"PLANNED",  dlps:[] },
+      { name:"change_summary",  type:"VARCHAR",    desc:"AI-generated plain-English summary of change",             status:"ACTIVE",   dlps:["AUH12"] },
+      { name:"risk_level",      type:"VARCHAR",    desc:"Change risk level: low / medium / high",                   status:"PARTIAL",  dlps:["AUH12"] },
+    ]
+  },
+];
+
+// ═══════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════
+let currentEntity = 0;
+let statusFilter = 'ALL';
+let dlpFilter = 'ALL';
+let sortKey = 'idx';
+let sortAsc = true;
+
+// ═══════════════════════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════════════════════
+function countByStatus(fields, status) {
+  return fields.filter(f => f.status === status).length;
+}
+function totalActive() {
+  return ENTITIES.reduce((s,e) => s + countByStatus(e.fields,'ACTIVE'), 0);
+}
+function totalPartial() {
+  return ENTITIES.reduce((s,e) => s + countByStatus(e.fields,'PARTIAL'), 0);
+}
+function totalPlanned() {
+  return ENTITIES.reduce((s,e) => s + countByStatus(e.fields,'PLANNED'), 0);
+}
+function totalFields() {
+  return ENTITIES.reduce((s,e) => s + e.fields.length, 0);
+}
+function statusPill(status) {
+  const map = { ACTIVE: 'pill-active', PARTIAL: 'pill-partial', PLANNED: 'pill-planned' };
+  return `<span class="status-pill ${map[status]}">${status}</span>`;
+}
+function dlpTags(dlps) {
+  if (!dlps || !dlps.length) return '<span style="color:#ccd0d5">—</span>';
+  return '<div class="dlp-tags">' + dlps.map(d => {
+    const cls = { AUH12:'tag-auh12', PRP10:'tag-prp10', DUP01:'tag-dup01', CLH130:'tag-clh130' };
+    return `<span class="dlp-tag ${cls[d]}">${d}</span>`;
+  }).join('') + '</div>';
+}
+
+// ═══════════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════════
+function init() {
+  // Stats
+  document.getElementById('statTotal').textContent = totalFields();
+  document.getElementById('statActive').textContent = totalActive();
+  document.getElementById('statPartial').textContent = totalPartial();
+  document.getElementById('statPlanned').textContent = totalPlanned();
+
+  // Sidebar
+  const list = document.getElementById('entityList');
+  ENTITIES.forEach((e, idx) => {
+    const a = countByStatus(e.fields,'ACTIVE');
+    const p = countByStatus(e.fields,'PARTIAL');
+    const pl = countByStatus(e.fields,'PLANNED');
+    const tot = e.fields.length;
+    const pctA = (a/tot)*100;
+    const pctP = (p/tot)*100;
+    const pctPl = (pl/tot)*100;
+
+    const card = document.createElement('div');
+    card.className = 'entity-card' + (idx===0?' selected':'');
+    card.setAttribute('data-idx', idx);
+    card.innerHTML = `
+      <div class="entity-num">ENTITY ${e.id}</div>
+      <div class="entity-name">${e.name}</div>
+      <div class="entity-desc-short">${e.shortDesc}</div>
+      <div class="coverage-bar-wrap">
+        <div class="coverage-bar">
+          <div class="cb-active" style="width:${pctA}%"></div>
+          <div class="cb-partial" style="width:${pctP}%"></div>
+          <div class="cb-planned" style="width:${pctPl}%"></div>
+        </div>
+      </div>
+      <div class="coverage-counts">${a} active / ${tot} total fields</div>
+    `;
+    card.onclick = () => selectEntity(idx);
+    list.appendChild(card);
+  });
+
+  renderPanel(0);
+  renderMatrix();
+}
+
+// ═══════════════════════════════════════════════════════════
+// SELECT ENTITY
+// ═══════════════════════════════════════════════════════════
+function selectEntity(idx) {
+  currentEntity = idx;
+  // Update sidebar highlight
+  document.querySelectorAll('.entity-card').forEach(c => c.classList.remove('selected'));
+  document.querySelector(`.entity-card[data-idx="${idx}"]`).classList.add('selected');
+  // Reset filters
+  statusFilter = 'ALL';
+  dlpFilter = 'ALL';
+  resetFilterPills();
+  renderPanel(idx);
+}
+
+function resetFilterPills() {
+  document.querySelectorAll('[data-sfilter]').forEach(b => b.classList.remove('active-filter'));
+  document.querySelector('[data-sfilter="ALL"]').classList.add('active-filter');
+  document.querySelectorAll('[data-dfilter]').forEach(b => b.classList.remove('active-filter'));
+  document.querySelector('[data-dfilter="ALL"]').classList.add('active-filter');
+}
+
+// ═══════════════════════════════════════════════════════════
+// RENDER PANEL
+// ═══════════════════════════════════════════════════════════
+function renderPanel(idx) {
+  const e = ENTITIES[idx];
+  document.getElementById('panelHeader').innerHTML = `
+    <div class="panel-entity-num">ENTITY ${e.id} OF 14</div>
+    <div class="panel-entity-name">${e.name}</div>
+    <div class="panel-entity-desc">${e.fullDesc}</div>
+  `;
+  renderTable(e);
+}
+
+function renderTable(e) {
+  let fields = e.fields.map((f, i) => ({ ...f, idx: i+1 }));
+
+  // Filter status
+  if (statusFilter !== 'ALL') fields = fields.filter(f => f.status === statusFilter);
+  // Filter DLP
+  if (dlpFilter !== 'ALL') fields = fields.filter(f => f.dlps && f.dlps.includes(dlpFilter));
+
+  // Sort
+  fields.sort((a, b) => {
+    let va, vb;
+    if (sortKey === 'idx') { va = a.idx; vb = b.idx; }
+    else if (sortKey === 'name') { va = a.name; vb = b.name; }
+    else if (sortKey === 'type') { va = a.type; vb = b.type; }
+    else if (sortKey === 'desc') { va = a.desc; vb = b.desc; }
+    else if (sortKey === 'status') {
+      const ord = { ACTIVE:0, PARTIAL:1, PLANNED:2 };
+      va = ord[a.status]; vb = ord[b.status];
+    }
+    if (typeof va === 'string') return sortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
+    return sortAsc ? va - vb : vb - va;
+  });
+
+  const tbody = document.getElementById('fieldTableBody');
+  tbody.className = 'fade-in';
+  tbody.innerHTML = '';
+
+  if (!fields.length) {
+    tbody.innerHTML = `<tr><td colspan="6" class="no-results">No fields match the current filters.</td></tr>`;
+  } else {
+    fields.forEach(f => {
+      const rowCls = f.status === 'ACTIVE' ? 'row-active' : f.status === 'PARTIAL' ? 'row-partial' : 'row-planned';
+      const tr = document.createElement('tr');
+      tr.className = rowCls;
+      tr.innerHTML = `
+        <td class="td-num">${f.idx}</td>
+        <td><span class="field-name-code">${f.name}</span></td>
+        <td><span class="type-badge">${f.type}</span></td>
+        <td style="max-width:320px;line-height:1.4">${f.desc}</td>
+        <td>${statusPill(f.status)}</td>
+        <td>${dlpTags(f.dlps)}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  // Count info
+  document.getElementById('fieldCountInfo').textContent =
+    `Showing ${fields.length} of ${e.fields.length} fields`;
+
+  // Update sort headers
+  document.querySelectorAll('.field-table th').forEach(th => th.classList.remove('sorted'));
+}
+
+// ═══════════════════════════════════════════════════════════
+// SORT
+// ═══════════════════════════════════════════════════════════
+function sortTable(key) {
+  if (sortKey === key) sortAsc = !sortAsc;
+  else { sortKey = key; sortAsc = true; }
+  renderTable(ENTITIES[currentEntity]);
+}
+
+// ═══════════════════════════════════════════════════════════
+// FILTERS
+// ═══════════════════════════════════════════════════════════
+function setStatusFilter(val, btn) {
+  statusFilter = val;
+  document.querySelectorAll('[data-sfilter]').forEach(b => b.classList.remove('active-filter'));
+  btn.classList.add('active-filter');
+  renderTable(ENTITIES[currentEntity]);
+}
+function setDlpFilter(val, btn) {
+  dlpFilter = val;
+  document.querySelectorAll('[data-dfilter]').forEach(b => b.classList.remove('active-filter'));
+  btn.classList.add('active-filter');
+  renderTable(ENTITIES[currentEntity]);
+}
+
+// ═══════════════════════════════════════════════════════════
+// DLP MATRIX
+// ═══════════════════════════════════════════════════════════
+function renderMatrix() {
+  const DLPS = ['AUH12','PRP10','DUP01','CLH130'];
+  const DLP_COLORS = {
+    AUH12: { label:'dlp-label-auh12', bg:'#f3e8ff', color:'#460073' },
+    PRP10: { label:'dlp-label-prp10', bg:'#e8f0ff', color:'#003087' },
+    DUP01: { label:'dlp-label-dup01', bg:'#fff3e0', color:'#b85c00' },
+    CLH130:{ label:'dlp-label-clh130',bg:'#e8f5ed', color:'#0f7b3a' },
+  };
+
+  const tbl = document.getElementById('matrixTable');
+  let html = '<thead>';
+
+  // Row 1: header
+  html += '<tr><th colspan="2">DLP</th>';
+  ENTITIES.forEach(e => {
+    html += `<th title="${e.fullDesc}">${e.name.replace('_','_<br>')}</th>`;
+  });
+  html += '</tr>';
+
+  // Row 2: entity numbers
+  html += '<tr><th colspan="2" style="background:#f5f7fa;color:#5b6470;font-size:10px;text-align:left;padding:4px 16px">Entity #</th>';
+  ENTITIES.forEach(e => {
+    html += `<th style="font-size:10px;font-weight:400">${e.id}</th>`;
+  });
+  html += '</tr></thead><tbody>';
+
+  DLPS.forEach(dlp => {
+    const dc = DLP_COLORS[dlp];
+    html += `<tr>
+      <td class="dlp-row-label" colspan="2" style="color:${dc.color}">
+        <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${dc.color};margin-right:6px;vertical-align:middle"></span>${dlp}
+      </td>`;
+
+    ENTITIES.forEach(e => {
+      const activeCount = e.fields.filter(f => f.dlps && f.dlps.includes(dlp) && f.status === 'ACTIVE').length;
+      const partialCount = e.fields.filter(f => f.dlps && f.dlps.includes(dlp) && f.status === 'PARTIAL').length;
+
+      if (activeCount > 0) {
+        html += `<td class="matrix-cell" style="text-align:center">
+          <span class="cell-pill cell-green">${activeCount}</span>
+          ${partialCount > 0 ? `<span class="cell-pill cell-amber" style="margin-left:2px">+${partialCount}</span>` : ''}
+        </td>`;
+      } else if (partialCount > 0) {
+        html += `<td class="matrix-cell" style="text-align:center"><span class="cell-pill cell-amber">${partialCount}p</span></td>`;
+      } else {
+        html += `<td class="matrix-cell" style="text-align:center"><span class="cell-none">—</span></td>`;
+      }
+    });
+    html += '</tr>';
+  });
+
+  html += '</tbody>';
+  tbl.innerHTML = html;
+}
+
+// ═══════════════════════════════════════════════════════════
+// BOOT
+// ═══════════════════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>

@@ -1,0 +1,1121 @@
+{
+ "schema_version": "3.0",
+ "config_id": "ConnectU/01-400-109/07-27-26/4.1",
+ "config_version": "4.1",
+ "source": {
+  "repository": "ConnectU",
+  "din": "01-400-109",
+  "title": "Pricing Claims [PRP10]",
+  "document_type": "DLP",
+  "function": "Claims",
+  "dlp_version": "07/27/26",
+  "process": "Resolving a manual pricing pend code [PRP10] on an encounter claim",
+  "publication_date": null,
+  "effective_date": null,
+  "effective_date_source": null,
+  "fingerprint": "sha256:e8558ad486569574",
+  "location": "Project copy of the page source file 01-400-109.htm. The repository's ingestion folder is not set up yet."
+ },
+ "applies_when": {
+  "trigger_signals": [
+   {
+    "field": "pend_code",
+    "op": "equals",
+    "value": "PRP10"
+   }
+  ],
+  "scope": {
+   "regions": [
+    "NCAL",
+    "SCAL",
+    "CO",
+    "GA",
+    "HI",
+    "NW"
+   ],
+   "lobs": [],
+   "variants": "This configuration holds one task of the page, the encounter task. A claim that is not an encounter continues in the external claim task, which is not included. Step 5 applies to Northwest only. The page names no line of business."
+  },
+  "classification_keywords": [
+   "Pricing",
+   "Claims",
+   "PRP10",
+   "encounter"
+  ],
+  "min_confidence": 60,
+  "on_no_match": "Claims-Manual-Review"
+ },
+ "human_gate": {
+  "mandatory": true,
+  "auto_advance_min_confidence": 60,
+  "note": "Process Document Reader is read-only; the engine must apply a human gate before any write to the system of record."
+ },
+ "process_flow": {
+  "entry_step": "start",
+  "how_to_read": "Start at entry_step and follow the steps. At each step read its reads, perform its do operations in order, then go to next. At a decision or check step, evaluate its decision_rule and go to the go_to of the first outcome whose if is true. A check step reads its values again from the claim, so it sees the result of the action before it. A step with end true ends the procedure with its disposition. A step whose disposition is awaiting_processor, or that is listed in release.constraints, is left to a case processor until its procedure gap closes. Every step, decision and ending is stated on the published page and quotes it, except the result-check stop end_result_check_failed_case_processor, which says so. Nothing is inferred. Step IDs follow the node IDs of the PoC's process map, and steps the PoC map does not have are named in the same style.",
+  "tasks": [
+   {
+    "task_id": "T01",
+    "name": "Pricing Claims [PRP10]",
+    "first_step": "start",
+    "step_count": 1
+   },
+   {
+    "task_id": "T02",
+    "name": "To resolve a manual pricing pend code on an encounter (net payable greater than zero) (Not applicable to Choice Products)",
+    "first_step": "decision_is_encounter_vendor_kaiser",
+    "step_count": 15
+   }
+  ],
+  "steps": [
+   {
+    "step_id": "start",
+    "task_id": "T01",
+    "step_label": "Introduction",
+    "type": "start",
+    "instruction": "Start: a claim pended with [PRP10]",
+    "codes": [
+     {
+      "code": "PRP10",
+      "action": "named"
+     }
+    ],
+    "next": "decision_is_encounter_vendor_kaiser",
+    "source": {
+     "location": "Pricing Claims [PRP10] > introduction",
+     "quote": "This procedure applies to all markets. Tapestry applies [PRP10] by the rule checker or when configured by the National Provider Systems Administration (NPSA) team to pend claims with complex contract terms that cannot be configured to price. There are many scenarios which can trigger [PRP10]. Review each scenario in this procedure to identify the appropriate task."
+    },
+    "order": 1
+   },
+   {
+    "step_id": "decision_is_encounter_vendor_kaiser",
+    "task_id": "T02",
+    "step_label": "Step 1",
+    "type": "decision",
+    "instruction": "Determine whether the claim is an Encounter (Vendor = Kaiser).",
+    "detail": "If the claim is not for an encounter, it continues in the external claim task. If it is, it continues to the next step.",
+    "decision_rule": "DR001",
+    "reads": [
+     "vendor"
+    ],
+    "source": {
+     "location": "Tasks > Claims Examiner > To resolve a manual pricing pend code on an encounter (net payable greater than zero) (Not applicable to Choice Products) > Step 1",
+     "quote": "Determine whether the claim is an Encounter (Vendor = Kaiser). If the claim is not for an encounter, continue to To resolve a manual pricing pend code on an external claim. If claim is for an encounter, continue to next step."
+    },
+    "order": 2
+   },
+   {
+    "step_id": "decision_task_applies",
+    "task_id": "T02",
+    "step_label": "Task heading",
+    "type": "decision",
+    "instruction": "Does the task apply: net payable greater than zero and not a Choice Products claim?",
+    "detail": "The task heading limits the task to encounters with net payable greater than zero and excludes Choice Products.",
+    "decision_rule": "DR002",
+    "reads": [
+     "net_payable",
+     "choice_products"
+    ],
+    "source": {
+     "location": "Tasks > Claims Examiner > To resolve a manual pricing pend code on an encounter (net payable greater than zero) (Not applicable to Choice Products) > Task heading",
+     "quote": "To resolve a manual pricing pend code on an encounter (net payable greater than zero) (Not applicable to Choice Products)"
+    },
+    "order": 3
+   },
+   {
+    "step_id": "action_override_adjustment_zero_net",
+    "task_id": "T02",
+    "step_label": "Step 2",
+    "type": "action",
+    "instruction": "Override the Adjustment to set the net payable amount equal to $0.",
+    "detail": "Enter an override in the Adjustment section equal to the Allowed amount minus the member liability (if any). This sets the net payable amount to $0. See Applying Service Level Overrides.",
+    "systems": [
+     "Epic Tapestry"
+    ],
+    "reads": [
+     "allowed_amount",
+     "member_liability"
+    ],
+    "do": [
+     {
+      "op": "set_claim_field",
+      "field": "adjustment",
+      "expr": "allowed_amount - member_liability"
+     }
+    ],
+    "next": "check_net_payable_zero",
+    "source": {
+     "location": "Tasks > Claims Examiner > To resolve a manual pricing pend code on an encounter (net payable greater than zero) (Not applicable to Choice Products) > Step 2 and its tip",
+     "quote": "Override the Adjustment to set the net payable amount equal to $0. See Applying Service Level Overrides. Tip: Enter an override in the Adjustment section that is equal to the Allowed amount minus the member liability (if any). This sets the net payable amount to $0."
+    },
+    "order": 4
+   },
+   {
+    "step_id": "check_net_payable_zero",
+    "task_id": "T02",
+    "step_label": "Step 2 (result)",
+    "type": "check",
+    "instruction": "Check that the net payable amount is now $0.",
+    "detail": "Step 2 and its tip say the override sets the net payable amount to $0. This check reads the net payable again from the claim, after the override.",
+    "decision_rule": "DR004",
+    "reads": [
+     "net_payable"
+    ],
+    "source": {
+     "location": "Tasks > Claims Examiner > To resolve a manual pricing pend code on an encounter (net payable greater than zero) (Not applicable to Choice Products) > Step 2 and its tip",
+     "quote": "This sets the net payable amount to $0."
+    },
+    "order": 5
+   },
+   {
+    "step_id": "action_click_adjudicate",
+    "task_id": "T02",
+    "step_label": "Step 3",
+    "type": "action",
+    "instruction": "Click Adjudicate.",
+    "systems": [
+     "Epic Tapestry"
+    ],
+    "do": [
+     {
+      "op": "adjudicate"
+     }
+    ],
+    "next": "action_resolve_prp10",
+    "source": {
+     "location": "Tasks > Claims Examiner > To resolve a manual pricing pend code on an encounter (net payable greater than zero) (Not applicable to Choice Products) > Step 3",
+     "quote": "Click Adjudicate."
+    },
+    "order": 6
+   },
+   {
+    "step_id": "action_resolve_prp10",
+    "task_id": "T02",
+    "step_label": "Step 4",
+    "type": "action",
+    "instruction": "Resolve [PRP10].",
+    "systems": [
+     "Epic Tapestry"
+    ],
+    "codes": [
+     {
+      "code": "PRP10",
+      "action": "resolve"
+     }
+    ],
+    "do": [
+     {
+      "op": "resolve_code",
+      "code": "PRP10"
+     }
+    ],
+    "next": "check_prp10_resolved",
+    "source": {
+     "location": "Tasks > Claims Examiner > To resolve a manual pricing pend code on an encounter (net payable greater than zero) (Not applicable to Choice Products) > Step 4",
+     "quote": "Resolve [PRP10]."
+    },
+    "order": 7
+   },
+   {
+    "step_id": "check_prp10_resolved",
+    "task_id": "T02",
+    "step_label": "Step 4 (result)",
+    "type": "check",
+    "instruction": "Check that [PRP10] is no longer on the claim.",
+    "detail": "Step 4 resolves [PRP10]. This check reads the codes on the claim again, after step 4.",
+    "decision_rule": "DR005",
+    "reads": [
+     "pend_codes"
+    ],
+    "source": {
+     "location": "Tasks > Claims Examiner > To resolve a manual pricing pend code on an encounter (net payable greater than zero) (Not applicable to Choice Products) > Step 4",
+     "quote": "Resolve [PRP10]."
+    },
+    "order": 8
+   },
+   {
+    "step_id": "decision_region_northwest",
+    "task_id": "T02",
+    "step_label": "Step 5",
+    "type": "decision",
+    "instruction": "Is the claim a Northwest claim?",
+    "detail": "Step 5 applies to Northwest only, as its (Northwest) label says. Other markets go on to step 6.",
+    "decision_rule": "DR003",
+    "reads": [
+     "region"
+    ],
+    "source": {
+     "location": "Tasks > Claims Examiner > To resolve a manual pricing pend code on an encounter (net payable greater than zero) (Not applicable to Choice Products) > Step 5",
+     "quote": "(Northwest) Resolve [CP137]."
+    },
+    "order": 9
+   },
+   {
+    "step_id": "action_resolve_cp137",
+    "task_id": "T02",
+    "step_label": "Step 5",
+    "type": "action",
+    "instruction": "(Northwest) Resolve [CP137].",
+    "systems": [
+     "Epic Tapestry"
+    ],
+    "codes": [
+     {
+      "code": "CP137",
+      "action": "resolve"
+     }
+    ],
+    "do": [
+     {
+      "op": "resolve_code",
+      "code": "CP137"
+     }
+    ],
+    "next": "check_cp137_resolved",
+    "source": {
+     "location": "Tasks > Claims Examiner > To resolve a manual pricing pend code on an encounter (net payable greater than zero) (Not applicable to Choice Products) > Step 5",
+     "quote": "(Northwest) Resolve [CP137]."
+    },
+    "order": 10
+   },
+   {
+    "step_id": "check_cp137_resolved",
+    "task_id": "T02",
+    "step_label": "Step 5 (result)",
+    "type": "check",
+    "instruction": "Check that [CP137] is no longer on the claim.",
+    "detail": "Step 5 resolves [CP137] for Northwest. This check reads the codes on the claim again, after step 5.",
+    "decision_rule": "DR006",
+    "reads": [
+     "pend_codes"
+    ],
+    "source": {
+     "location": "Tasks > Claims Examiner > To resolve a manual pricing pend code on an encounter (net payable greater than zero) (Not applicable to Choice Products) > Step 5",
+     "quote": "(Northwest) Resolve [CP137]."
+    },
+    "order": 11
+   },
+   {
+    "step_id": "action_click_accept",
+    "task_id": "T02",
+    "step_label": "Step 6",
+    "type": "action",
+    "instruction": "Click Accept.",
+    "systems": [
+     "Epic Tapestry"
+    ],
+    "do": [
+     {
+      "op": "accept"
+     }
+    ],
+    "next": "end_processed",
+    "source": {
+     "location": "Tasks > Claims Examiner > To resolve a manual pricing pend code on an encounter (net payable greater than zero) (Not applicable to Choice Products) > Step 6",
+     "quote": "Click Accept."
+    },
+    "order": 12
+   },
+   {
+    "step_id": "end_processed",
+    "task_id": "T02",
+    "step_label": "End of task",
+    "type": "outcome",
+    "instruction": "The encounter is accepted with net payable $0.",
+    "end": true,
+    "disposition": {
+     "status": "completed"
+    },
+    "outputs": [
+     "OUT01"
+    ],
+    "source": {
+     "location": "Tasks > Claims Examiner > To resolve a manual pricing pend code on an encounter (net payable greater than zero) (Not applicable to Choice Products) > Step 6",
+     "quote": "Click Accept."
+    },
+    "order": 13
+   },
+   {
+    "step_id": "end_route_external_prp10",
+    "task_id": "T02",
+    "step_label": "Step 1",
+    "type": "outcome",
+    "instruction": "Continue to: To resolve a manual pricing pend code on an external claim.",
+    "detail": "That task is not part of this configuration.",
+    "end": true,
+    "disposition": {
+     "status": "handed_off",
+     "reason": "The claim is not an encounter. It continues in the task 'To resolve a manual pricing pend code on an external claim' of the same DLP, which this configuration does not hold."
+    },
+    "outputs": [
+     "OUT02"
+    ],
+    "source": {
+     "location": "Tasks > Claims Examiner > To resolve a manual pricing pend code on an encounter (net payable greater than zero) (Not applicable to Choice Products) > Step 1",
+     "quote": "If the claim is not for an encounter, continue to To resolve a manual pricing pend code on an external claim."
+    },
+    "order": 14
+   },
+   {
+    "step_id": "end_task_not_applicable_case_processor",
+    "task_id": "T02",
+    "step_label": "Task heading",
+    "type": "outcome",
+    "instruction": "Not stated in the DLP: the task does not apply and the page gives no path.",
+    "end": true,
+    "disposition": {
+     "status": "awaiting_processor",
+     "reason": "A step for a case processor while procedure gap PG01 is open: the page gives no path for an encounter whose net payable is not greater than zero, and does not say where a Choice Products encounter continues. The case processor finishes the case."
+    },
+    "outputs": [
+     "OUT03"
+    ],
+    "source": {
+     "location": "Tasks > Claims Examiner > To resolve a manual pricing pend code on an encounter (net payable greater than zero) (Not applicable to Choice Products) > Task heading",
+     "quote": "To resolve a manual pricing pend code on an encounter (net payable greater than zero) (Not applicable to Choice Products)"
+    },
+    "order": 15
+   },
+   {
+    "step_id": "end_result_check_failed_case_processor",
+    "task_id": "T02",
+    "step_label": "Result check",
+    "type": "outcome",
+    "instruction": "Stop: an action did not give the result its instruction states.",
+    "detail": "Not a step on the page. The case stops here when a result check after step 2, 4 or 5 fails, for example when the net payable is not $0 after the override.",
+    "end": true,
+    "disposition": {
+     "status": "awaiting_processor",
+     "reason": "A result check failed: the action did not give the result its instruction states. A case processor finishes the case."
+    },
+    "outputs": [
+     "OUT04"
+    ],
+    "source": {
+     "location": "Tasks > Claims Examiner > To resolve a manual pricing pend code on an encounter (net payable greater than zero) (Not applicable to Choice Products) > Steps 2, 4 and 5",
+     "quote": "This sets the net payable amount to $0. Resolve [PRP10]. (Northwest) Resolve [CP137]."
+    },
+    "order": 16
+   }
+  ]
+ },
+ "decision_rules": [
+  {
+   "rule_id": "DR001",
+   "step_id": "decision_is_encounter_vendor_kaiser",
+   "condition": "Is the claim an Encounter (Vendor = Kaiser)?",
+   "inputs": [
+    "vendor"
+   ],
+   "basis": "Stated",
+   "outcomes": [
+    {
+     "when": "Encounter (Vendor = Kaiser)",
+     "if": {
+      "var": "vendor",
+      "op": "equals",
+      "value": "Kaiser"
+     },
+     "go_to": "decision_task_applies",
+     "then": "Does the task apply: net payable greater than zero and not a Choice Products claim?"
+    },
+    {
+     "when": "Not an encounter",
+     "if": {
+      "all": [
+       {
+        "var": "vendor",
+        "op": "is_present"
+       },
+       {
+        "var": "vendor",
+        "op": "not_equals",
+        "value": "Kaiser"
+       }
+      ]
+     },
+     "go_to": "end_route_external_prp10",
+     "then": "Continue to: To resolve a manual pricing pend code on an external claim."
+    }
+   ],
+   "on_unresolved": {
+    "ask_processor": {
+     "question": "Is the claim an Encounter (Vendor = Kaiser)?",
+     "why": "A value this decision needs is missing, or is not a value the decision recognises.",
+     "options": [
+      "Encounter (Vendor = Kaiser)",
+      "Not an encounter"
+     ]
+    }
+   }
+  },
+  {
+   "rule_id": "DR002",
+   "step_id": "decision_task_applies",
+   "condition": "Does the task apply: net payable greater than zero and not a Choice Products claim?",
+   "inputs": [
+    "net_payable",
+    "choice_products"
+   ],
+   "basis": "Stated",
+   "outcomes": [
+    {
+     "when": "Applies: net payable greater than zero and not Choice Products",
+     "if": {
+      "all": [
+       {
+        "var": "net_payable",
+        "op": "gt",
+        "value": 0
+       },
+       {
+        "var": "choice_products",
+        "op": "is_false"
+       }
+      ]
+     },
+     "go_to": "action_override_adjustment_zero_net",
+     "then": "Override the Adjustment to set the net payable amount equal to $0."
+    },
+    {
+     "when": "Does not apply: not stated in the DLP",
+     "if": {
+      "any": [
+       {
+        "var": "net_payable",
+        "op": "lte",
+        "value": 0
+       },
+       {
+        "var": "choice_products",
+        "op": "is_true"
+       }
+      ]
+     },
+     "go_to": "end_task_not_applicable_case_processor",
+     "then": "Not stated in the DLP: the task does not apply and the page gives no path."
+    }
+   ],
+   "on_unresolved": {
+    "ask_processor": {
+     "question": "Does the task apply: net payable greater than zero and not a Choice Products claim?",
+     "why": "A value this decision needs is missing, or is not a value the decision recognises.",
+     "options": [
+      "Applies: net payable greater than zero and not Choice Products",
+      "Does not apply: not stated in the DLP"
+     ]
+    }
+   }
+  },
+  {
+   "rule_id": "DR003",
+   "step_id": "decision_region_northwest",
+   "condition": "Is the claim a Northwest claim?",
+   "inputs": [
+    "region"
+   ],
+   "basis": "Stated",
+   "outcomes": [
+    {
+     "when": "Northwest",
+     "if": {
+      "var": "region",
+      "op": "equals",
+      "value": "NW"
+     },
+     "go_to": "action_resolve_cp137",
+     "then": "(Northwest) Resolve [CP137]."
+    },
+    {
+     "when": "Otherwise",
+     "if": {
+      "var": "region",
+      "op": "in",
+      "value": [
+       "NCAL",
+       "SCAL",
+       "CO",
+       "GA",
+       "HI",
+       "MAS"
+      ]
+     },
+     "go_to": "action_click_accept",
+     "then": "Click Accept."
+    }
+   ],
+   "on_unresolved": {
+    "ask_processor": {
+     "question": "Is the claim a Northwest claim?",
+     "why": "A value this decision needs is missing, or is not a value the decision recognises.",
+     "options": [
+      "Northwest",
+      "Otherwise"
+     ]
+    }
+   }
+  },
+  {
+   "rule_id": "DR004",
+   "step_id": "check_net_payable_zero",
+   "condition": "Is the net payable amount $0 after the override?",
+   "inputs": [
+    "net_payable"
+   ],
+   "basis": "Stated",
+   "outcomes": [
+    {
+     "when": "Net payable is $0",
+     "if": {
+      "var": "net_payable",
+      "op": "equals",
+      "value": 0
+     },
+     "go_to": "action_click_adjudicate",
+     "then": "Click Adjudicate."
+    },
+    {
+     "when": "Net payable is not $0",
+     "if": {
+      "var": "net_payable",
+      "op": "not_equals",
+      "value": 0
+     },
+     "go_to": "end_result_check_failed_case_processor",
+     "then": "Stop: the action did not give the result its instruction states. A case processor finishes the case."
+    }
+   ],
+   "on_unresolved": {
+    "ask_processor": {
+     "question": "Is the net payable amount $0 after the override?",
+     "why": "A value this decision needs is missing, or is not a value the decision recognises.",
+     "options": [
+      "Net payable is $0",
+      "Net payable is not $0"
+     ]
+    }
+   }
+  },
+  {
+   "rule_id": "DR005",
+   "step_id": "check_prp10_resolved",
+   "condition": "Is [PRP10] off the claim after step 4?",
+   "inputs": [
+    "pend_codes"
+   ],
+   "basis": "Stated",
+   "outcomes": [
+    {
+     "when": "[PRP10] is resolved",
+     "if": {
+      "var": "pend_codes",
+      "op": "not_contains_any",
+      "value": [
+       "PRP10"
+      ]
+     },
+     "go_to": "decision_region_northwest",
+     "then": "Is the claim a Northwest claim?"
+    },
+    {
+     "when": "[PRP10] is still on the claim",
+     "if": {
+      "var": "pend_codes",
+      "op": "contains",
+      "value": "PRP10"
+     },
+     "go_to": "end_result_check_failed_case_processor",
+     "then": "Stop: the action did not give the result its instruction states. A case processor finishes the case."
+    }
+   ],
+   "on_unresolved": {
+    "ask_processor": {
+     "question": "Is [PRP10] off the claim after step 4?",
+     "why": "A value this decision needs is missing, or is not a value the decision recognises.",
+     "options": [
+      "[PRP10] is resolved",
+      "[PRP10] is still on the claim"
+     ]
+    }
+   }
+  },
+  {
+   "rule_id": "DR006",
+   "step_id": "check_cp137_resolved",
+   "condition": "Is [CP137] off the claim after step 5?",
+   "inputs": [
+    "pend_codes"
+   ],
+   "basis": "Stated",
+   "outcomes": [
+    {
+     "when": "[CP137] is resolved",
+     "if": {
+      "var": "pend_codes",
+      "op": "not_contains_any",
+      "value": [
+       "CP137"
+      ]
+     },
+     "go_to": "action_click_accept",
+     "then": "Click Accept."
+    },
+    {
+     "when": "[CP137] is still on the claim",
+     "if": {
+      "var": "pend_codes",
+      "op": "contains",
+      "value": "CP137"
+     },
+     "go_to": "end_result_check_failed_case_processor",
+     "then": "Stop: the action did not give the result its instruction states. A case processor finishes the case."
+    }
+   ],
+   "on_unresolved": {
+    "ask_processor": {
+     "question": "Is [CP137] off the claim after step 5?",
+     "why": "A value this decision needs is missing, or is not a value the decision recognises.",
+     "options": [
+      "[CP137] is resolved",
+      "[CP137] is still on the claim"
+     ]
+    }
+   }
+  }
+ ],
+ "lookup_tables": [],
+ "outputs": [
+  {
+   "id": "OUT01",
+   "outcome": "Encounter accepted with net payable $0",
+   "rationale": "The claim is an encounter with net payable greater than zero and is not a Choice Products claim.",
+   "codes": [
+    {
+     "code": "PRP10",
+     "action": "resolve"
+    },
+    {
+     "code": "CP137",
+     "action": "resolve"
+    }
+   ],
+   "human_review_required": true,
+   "confidence_surfaced": true,
+   "label": "Accepted with net payable $0 ([CP137] resolved for Northwest only)"
+  },
+  {
+   "id": "OUT02",
+   "outcome": "Continues in the external claim task",
+   "rationale": "The claim is not an encounter (Vendor is not Kaiser).",
+   "human_review_required": false,
+   "confidence_surfaced": true
+  },
+  {
+   "id": "OUT03",
+   "outcome": "Manual review: not stated in the DLP",
+   "rationale": "The encounter has net payable not greater than zero, or is a Choice Products claim. The task does not apply and the page gives no path (PG01).",
+   "human_review_required": true,
+   "confidence_surfaced": true
+  },
+  {
+   "id": "OUT04",
+   "outcome": "Manual review: an action did not give its stated result",
+   "rationale": "A result check after step 2, 4 or 5 failed, for example the net payable is not $0 after the override.",
+   "human_review_required": true,
+   "confidence_surfaced": true
+  }
+ ],
+ "queues": [
+  {
+   "name": "Claims-Manual-Review",
+   "is_default": true
+  }
+ ],
+ "related_dlps": [
+  {
+   "related_dlp_id": "RD01",
+   "title": "Applying Service Level Overrides",
+   "repository": "ConnectU",
+   "din": "01-100-132",
+   "din_basis": "Stated: the published page links to this DIN",
+   "basis": "Stated",
+   "relationship": "child",
+   "relationship_class": "Supplemental",
+   "links": [
+    {
+     "step": "action_override_adjustment_zero_net",
+     "class": "Supplemental",
+     "link_text": "Applying Service Level Overrides",
+     "condition": null
+    }
+   ],
+   "blocks_release": false,
+   "referenced_when": [
+    "Step 2: how to enter the Adjustment override"
+   ]
+  }
+ ],
+ "external_links": [],
+ "external_links_note": "External links are captured, not opened by the Process Document Reader. The downstream application navigates each one with its instruction, where it is permitted to.",
+ "release": {
+  "status": null,
+  "decided_by": null,
+  "decided_at": null,
+  "constraints": [
+   {
+    "step": "end_task_not_applicable_case_processor",
+    "cause": "Open procedure gap",
+    "gap_id": "PG01",
+    "lifts_when": "The gap closes",
+    "choices": [
+     {
+      "choice": "Finish manually",
+      "do": [],
+      "then": "end",
+      "disposition": "awaiting_processor"
+     }
+    ]
+   },
+   {
+    "step": "action_override_adjustment_zero_net",
+    "cause": "Open procedure gap",
+    "gap_id": "PG02",
+    "lifts_when": "The gap closes",
+    "choices": [
+     {
+      "choice": "Enter the override once for the claim",
+      "do": [
+       {
+        "op": "set_claim_field",
+        "field": "adjustment",
+        "expr": "allowed_amount - member_liability"
+       }
+      ],
+      "then": "next"
+     },
+     {
+      "choice": "Enter the override for each service line",
+      "do": [
+       {
+        "op": "set_claim_field",
+        "field": "adjustment",
+        "level": "service_line",
+        "for_each": "service_line",
+        "expr": "line_allowed_amount - line_member_liability"
+       }
+      ],
+      "then": "next"
+     },
+     {
+      "choice": "Finish manually",
+      "do": [],
+      "then": "end",
+      "disposition": "awaiting_processor"
+     }
+    ]
+   }
+  ]
+ },
+ "freshness": {
+  "status": "Current",
+  "last_checked": "2026-11-16T15:28:00"
+ },
+ "open_items": [
+  {
+   "item": "field_source",
+   "fields": [
+    "pend_codes",
+    "vendor",
+    "net_payable",
+    "choice_products",
+    "allowed_amount",
+    "member_liability",
+    "line_allowed_amount",
+    "line_member_liability",
+    "region"
+   ],
+   "note": "The DLP does not say which system these fields are read from. The engine team maps them from its data dictionary. source_system is given only where a step that uses the field names its system. The paths in source.path, for example claim.pend_codes, must match the names in the engine's claim packet."
+  },
+  {
+   "item": "allowed_values",
+   "fields": [
+    "vendor"
+   ],
+   "note": "The DLP does not list the full set of values for these fields. The engine converts the values in its data to the value the page names, for example a vendor ID to \"Kaiser\", when it builds the claim packet. Otherwise KP supplies the value list."
+  },
+  {
+   "item": "decision_outcome",
+   "steps": [
+    "decision_task_applies"
+   ],
+   "note": "The DLP states only one outcome, or none, for these decisions. The missing outcome reads Not stated in the DLP, and the Business Validator confirms it, through a source DLP update if it is missing."
+  }
+ ],
+ "open_procedure_issues": [
+  {
+   "id": "PG01",
+   "type": "Missing from the source",
+   "source_location": {
+    "where": "Tasks > Claims Examiner > To resolve a manual pricing pend code on an encounter (net payable greater than zero) (Not applicable to Choice Products) > Task heading"
+   },
+   "description": "The task does not apply to an encounter whose net payable is not greater than zero, and the page gives no path for it. It also excludes Choice Products, but does not say whether a Choice Products encounter continues in the external claim task (which for Choice Products applies only to Tier 1 HMO claims) or in the task for KPIC visiting member internal encounter (VMIE) claims.",
+   "raised_in": "Review",
+   "status": "Draft",
+   "effect": "Such a case is left to a case processor at end_task_not_applicable_case_processor until KP republishes the DLP with the answer.",
+   "note": "Not DLP text and not configured; the proposed wording goes only to the DLP owner"
+  },
+  {
+   "id": "PG02",
+   "type": "Unclear in the source",
+   "source_location": {
+    "where": "Tasks > Claims Examiner > To resolve a manual pricing pend code on an encounter (net payable greater than zero) (Not applicable to Choice Products) > Step 2 and its tip"
+   },
+   "description": "Step 2 does not say whether the Adjustment override is entered for each service line or once for the claim.",
+   "raised_in": "Review",
+   "status": "Draft",
+   "effect": "A step for a case processor while open: the processor chooses once for the claim or for each service line, and each choice carries its operation. The per-line choice applies the page's formula, Allowed amount minus member liability, to each service line. The PCA holds member liability per service line.",
+   "note": "Not DLP text and not configured; the proposed wording goes only to the DLP owner"
+  },
+  {
+   "id": "PG03",
+   "type": "Missing from the source",
+   "source_location": {
+    "where": "Tasks > Claims Examiner > To resolve a manual pricing pend code on an encounter (net payable greater than zero) (Not applicable to Choice Products) > Step 6"
+   },
+   "description": "Step 6 does not say what to do when other pend or hold codes remain on the claim. Other tasks on the page say \"Continue working other claim codes assigned to you, following the applicable DLPs.\" before Accept.",
+   "raised_in": "Review",
+   "status": "Draft",
+   "effect": "Configured as written: Accept follows step 4, or step 5 for Northwest.",
+   "note": "Not DLP text and not configured; the proposed wording goes only to the DLP owner"
+  },
+  {
+   "id": "PG04",
+   "type": "Unclear in the source",
+   "source_location": {
+    "where": "Tasks > Claims Examiner > To resolve a manual pricing pend code on an encounter (net payable greater than zero) (Not applicable to Choice Products) > Steps 1 to 6, market tags in the page source"
+   },
+   "description": "The page says \"This procedure applies to all markets.\" The task heading's link anchor is tagged for all six markets, including Mid-Atlantic States, but the heading text and every step are tagged only for California, Colorado, Georgia, Hawaii and Northwest.",
+   "raised_in": "Review",
+   "status": "Draft",
+   "effect": "Scope is set to the markets the steps are tagged for. A Mid-Atlantic States claim matches no configuration and goes to Claims-Manual-Review.",
+   "note": "Not DLP text and not configured; the proposed wording goes only to the DLP owner"
+  },
+  {
+   "id": "PG05",
+   "type": "Unclear in the source",
+   "source_location": {
+    "where": "Tasks > Claims Examiner > To resolve a manual pricing pend code on an external claim > Warning"
+   },
+   "description": "A warning placed under the external claim task says \"Warning: If both [PRP10] and [CLP23] are on a claim, first process and resolve [PRP10] as outlined in this procedure, then continue to Processing Secondary Claims with Missing Primary Information [CLP23].\" It speaks of this procedure as a whole, so it may also apply to an encounter that carries [CLP23].",
+   "raised_in": "Review",
+   "status": "Draft",
+   "effect": "Not configured for the encounter task: the configuration ends at Accept.",
+   "note": "Not DLP text and not configured; the proposed wording goes only to the DLP owner"
+  },
+  {
+   "id": "PG06",
+   "type": "Unclear in the source",
+   "source_location": {
+    "where": "Revision History"
+   },
+   "description": "The revision history says \"01/29/18: Northwest: Added CP137 to title to be processed same as PRP10\", but the page title names only [PRP10]. It is not clear whether a Northwest claim pended with [CP137] alone follows this task.",
+   "raised_in": "Review",
+   "status": "Draft",
+   "effect": "The configuration is selected by [PRP10] only.",
+   "note": "Not DLP text and not configured; the proposed wording goes only to the DLP owner"
+  }
+ ],
+ "summary": {
+  "tasks": 2,
+  "steps": 16,
+  "decision_rules": 6,
+  "extraction_fields": 0,
+  "validations": 0,
+  "routing_rules": 0,
+  "outputs": 4,
+  "lookup_tables": 0,
+  "related_dlps": 1,
+  "external_links": 0,
+  "fields_with_source_system": 0,
+  "case_level_fields": 0,
+  "open_items": 3,
+  "variables": 9
+ },
+ "execution": {
+  "contract": "Start at process_flow.entry_step. At each step read its 'reads' from the claim data as it is at that moment, perform its 'do' operations in order, then: at a decision or check step evaluate each outcome's 'if' in order and go to the first that is true. If no outcome is true, or a value it needs is missing, follow on_unresolved. At an action step, if a value it reads is missing, stop with awaiting_processor. At an end step stop with its disposition. Otherwise go to 'next'. Values come from the variables catalog sources. Text values are compared ignoring case and surrounding spaces, and amounts are compared after rounding to cents. No step writes to a KP system: operations are recommendations the downstream application applies under its human gate. At a step listed in release.constraints the case processor picks one of its choices: perform that choice's do operations, then continue at the step's next (then: next) or stop with the choice's disposition (then: end).",
+  "condition_grammar": "{var, op, value} with op in contains, contains_any, equals, gt, gte, has_more, in, is_false, is_missing, is_present, is_true, lt, lte, not_contains_any, not_equals, not_in, starts_with; value may be {var: other}; combine with {all:[...]}, {any:[...]}, {not:{...}}; {else:true} matches when nothing before it did.",
+  "expression_grammar": "Arithmetic over variable names with + - * / ( ), numbers, and min(), max(), round(x, n).",
+  "operations": {
+   "set": [
+    "var"
+   ],
+   "lookup": [
+    "system",
+    "sets"
+   ],
+   "lookup_table": [
+    "table",
+    "match",
+    "sets"
+   ],
+   "convert": [
+    "field"
+   ],
+   "add_code": [
+    "code"
+   ],
+   "deny_code": [
+    "code"
+   ],
+   "resolve_code": [
+    "code"
+   ],
+   "clear_code": [
+    "code"
+   ],
+   "hold_code": [
+    "code"
+   ],
+   "override_allowed": [
+    "amount"
+   ],
+   "route_to_queue": [
+    "queue"
+   ],
+   "hand_off": [
+    "related_dlp"
+   ],
+   "run_and_return": [
+    "related_dlp"
+   ],
+   "add_note": [
+    "text"
+   ],
+   "adjudicate": [],
+   "accept": [],
+   "select_next": [
+    "from",
+    "into"
+   ],
+   "ask_processor": [
+    "question",
+    "sets"
+   ],
+   "append": [
+    "var",
+    "value"
+   ],
+   "set_claim_field": [
+    "field"
+   ],
+   "resolve_all_codes": [],
+   "deny_claim": [
+    "reason"
+   ],
+   "reset_loop": [
+    "var"
+   ]
+  },
+  "dispositions": [
+   "awaiting_processor",
+   "completed",
+   "denied",
+   "handed_off",
+   "manual_review",
+   "routed"
+  ]
+ },
+ "variables": [
+  {
+   "key": "pend_codes",
+   "type": "list",
+   "description": "The pend and hold codes on the claim. The checks check_prp10_resolved and check_cp137_resolved read them after steps 4 and 5.",
+   "source": {
+    "kind": "case",
+    "path": "claim.pend_codes"
+   }
+  },
+  {
+   "key": "vendor",
+   "type": "string",
+   "description": "Vendor on the claim. The page tests Vendor = Kaiser to identify an encounter.",
+   "source": {
+    "kind": "case",
+    "path": "claim.vendor"
+   }
+  },
+  {
+   "key": "net_payable",
+   "type": "number",
+   "description": "Net payable amount on the claim. Step decision_task_applies reads it before the override, and the check check_net_payable_zero reads it again after the override.",
+   "source": {
+    "kind": "case",
+    "path": "claim.net_payable"
+   }
+  },
+  {
+   "key": "choice_products",
+   "type": "boolean",
+   "description": "The claim is a Choice Products claim.",
+   "source": {
+    "kind": "case",
+    "path": "claim.choice_products"
+   }
+  },
+  {
+   "key": "allowed_amount",
+   "type": "number",
+   "description": "Allowed amount on the claim.",
+   "source": {
+    "kind": "case",
+    "path": "claim.allowed_amount"
+   }
+  },
+  {
+   "key": "member_liability",
+   "type": "number",
+   "description": "Member liability on the claim, if any. The page says to subtract it \"(if any)\", so the engine sends 0 when the claim has no member liability. A value that could not be read is sent as missing, and step action_override_adjustment_zero_net stops for a case processor.",
+   "source": {
+    "kind": "case",
+    "path": "claim.member_liability"
+   }
+  },
+  {
+   "key": "line_allowed_amount",
+   "type": "number",
+   "description": "Allowed amount of one service line. Read only when the case processor chooses to enter the override for each service line (PG02).",
+   "source": {
+    "kind": "case",
+    "path": "claim.service_lines[].allowed_amount"
+   }
+  },
+  {
+   "key": "line_member_liability",
+   "type": "number",
+   "description": "Member liability of one service line, if any. Read only when the case processor chooses to enter the override for each service line (PG02).",
+   "source": {
+    "kind": "case",
+    "path": "claim.service_lines[].member_liability"
+   }
+  },
+  {
+   "key": "region",
+   "type": "enum",
+   "description": "Market of the claim.",
+   "source": {
+    "kind": "case",
+    "path": "claim.region"
+   },
+   "allowed_values": [
+    "NCAL",
+    "SCAL",
+    "CO",
+    "GA",
+    "HI",
+    "MAS",
+    "NW"
+   ]
+  }
+ ],
+ "unreachable_by_design": []
+}

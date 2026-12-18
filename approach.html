@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ClaimsAdvisor — DLP Extractor: Approach</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f1f5f9;
+      color: #1e293b;
+      line-height: 1.6;
+      padding: 48px 24px 80px;
+      min-height: 100vh;
+    }
+    .page { max-width: 880px; margin: 0 auto; }
+
+    /* ── Header ── */
+    .doc-header { margin-bottom: 36px; }
+    .doc-label {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.1em;
+      text-transform: uppercase; color: #94a3b8; margin-bottom: 10px;
+    }
+    .doc-title {
+      font-size: 30px; font-weight: 800; color: #0f172a;
+      line-height: 1.2; margin-bottom: 10px;
+    }
+    .doc-meta {
+      font-size: 13px; color: #64748b;
+      display: flex; gap: 16px; align-items: center;
+    }
+    .doc-meta-sep { color: #cbd5e1; }
+
+    /* ── Toolbar ── */
+    .toolbar {
+      display: flex; gap: 8px; margin-bottom: 32px; align-items: center;
+    }
+    .btn {
+      padding: 7px 16px; border-radius: 7px; font-size: 12px; font-weight: 600;
+      cursor: pointer; border: 1px solid #e2e8f0; background: white;
+      color: #475569; transition: all 0.15s;
+    }
+    .btn:hover { background: #f8fafc; border-color: #cbd5e1; }
+    .btn-primary { background: #1e293b; color: white; border-color: #1e293b; }
+    .btn-primary:hover { background: #0f172a; border-color: #0f172a; }
+    .save-pill {
+      font-size: 11px; font-weight: 600; color: #22c55e;
+      background: #f0fdf4; border: 1px solid #bbf7d0;
+      padding: 4px 10px; border-radius: 999px;
+      opacity: 0; transition: opacity 0.3s; margin-left: 4px;
+    }
+    .save-pill.show { opacity: 1; }
+
+    /* ── Section dividers ── */
+    .section-label {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
+      text-transform: uppercase; color: #94a3b8;
+      margin: 40px 0 18px;
+      display: flex; align-items: center; gap: 12px;
+    }
+    .section-label::after {
+      content: ''; flex: 1; height: 1px; background: #e2e8f0;
+    }
+    .section-label.proposed { color: #b45309; }
+    .section-label.proposed::after { background: #fde68a; }
+
+    /* ── Context note ── */
+    .note-card {
+      background: #eff6ff; border: 1px solid #bfdbfe;
+      border-radius: 10px; padding: 14px 18px;
+      font-size: 13.5px; color: #1e40af; line-height: 1.65;
+      margin-bottom: 8px;
+    }
+    .note-card strong { color: #1d4ed8; font-weight: 700; }
+
+    /* ── Stage card ── */
+    .stage-card {
+      background: white; border: 1px solid #e2e8f0;
+      border-radius: 12px; padding: 24px 24px 22px;
+      margin-bottom: 14px; display: flex; gap: 20px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+    }
+    .stage-card.proposed {
+      border-color: #fde68a; background: #fffdf5;
+    }
+
+    /* Stage number bubble */
+    .stage-num {
+      width: 38px; height: 38px; border-radius: 50%;
+      background: #1e293b; color: white;
+      font-weight: 800; font-size: 15px;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; margin-top: 1px;
+    }
+    .stage-card.proposed .stage-num { background: #f59e0b; }
+
+    /* Stage content */
+    .stage-body { flex: 1; min-width: 0; }
+    .stage-header {
+      display: flex; align-items: center; gap: 10px; margin-bottom: 9px;
+      flex-wrap: wrap;
+    }
+    .stage-name { font-size: 16px; font-weight: 700; color: #0f172a; }
+    .stage-badge {
+      font-size: 10px; font-weight: 700; padding: 2px 9px;
+      border-radius: 999px; background: #fef3c7; color: #92400e;
+      border: 1px solid #fde68a; letter-spacing: 0.03em; flex-shrink: 0;
+    }
+    .stage-desc {
+      font-size: 14px; color: #334155; margin-bottom: 14px; line-height: 1.7;
+    }
+
+    /* Example blocks */
+    .example-block {
+      background: #f8fafc; border-left: 3px solid #cbd5e1;
+      border-radius: 0 6px 6px 0; padding: 10px 14px;
+      margin-bottom: 8px;
+    }
+    .example-block:last-child { margin-bottom: 0; }
+    .stage-card.proposed .example-block {
+      background: #fefce8; border-left-color: #fbbf24;
+    }
+    .example-label {
+      font-size: 10px; font-weight: 700; letter-spacing: 0.07em;
+      text-transform: uppercase; color: #94a3b8; margin-bottom: 5px;
+    }
+    .example-text { font-size: 13px; color: #475569; line-height: 1.65; }
+
+    /* ── UI/UX cards (teal) ── */
+    .ui-card {
+      background: white; border: 1px solid #99f6e4;
+      border-radius: 12px; padding: 24px 24px 22px;
+      margin-bottom: 14px; display: flex; gap: 20px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+    }
+    .ui-icon {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: #0f766e; color: white;
+      font-size: 17px; display: flex; align-items: center;
+      justify-content: center; flex-shrink: 0; margin-top: 1px;
+    }
+    .ui-card .stage-name { color: #0f172a; }
+    .ui-card .stage-badge {
+      background: #ccfbf1; color: #0f766e; border-color: #99f6e4;
+    }
+    .ui-card .example-block {
+      background: #f0fdfa; border-left-color: #5eead4;
+    }
+    .ui-card [contenteditable]:hover { background: rgba(20,184,166,0.05); }
+    .ui-card [contenteditable]:focus {
+      background: rgba(20,184,166,0.08);
+      box-shadow: 0 0 0 2px rgba(20,184,166,0.25);
+    }
+    .section-label.frontend { color: #0f766e; }
+    .section-label.frontend::after { background: #99f6e4; }
+
+    /* ── Editable element styles ── */
+    [contenteditable] {
+      outline: none; border-radius: 4px;
+      padding: 1px 3px; margin: -1px -3px;
+      transition: background 0.15s, box-shadow 0.15s;
+      cursor: text;
+    }
+    [contenteditable]:hover { background: rgba(59,130,246,0.05); }
+    [contenteditable]:focus {
+      background: rgba(59,130,246,0.07);
+      box-shadow: 0 0 0 2px rgba(59,130,246,0.18);
+    }
+    .stage-card.proposed [contenteditable]:hover { background: rgba(245,158,11,0.06); }
+    .stage-card.proposed [contenteditable]:focus {
+      background: rgba(245,158,11,0.08);
+      box-shadow: 0 0 0 2px rgba(245,158,11,0.25);
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <!-- ── Doc header ── -->
+  <div class="doc-header">
+    <div class="doc-label">Internal · Working Draft</div>
+    <div class="doc-title" id="doc-title" contenteditable="true" spellcheck="false">ClaimsAdvisor — DLP Extractor Pipeline</div>
+    <div class="doc-meta">
+      <span id="doc-subtitle" contenteditable="true" spellcheck="false">Backend Extraction: Approach</span>
+      <span class="doc-meta-sep">|</span>
+      <span id="doc-date" contenteditable="true" spellcheck="false">June 2026</span>
+    </div>
+  </div>
+
+  <!-- ── Toolbar ── -->
+  <div class="toolbar">
+    <button class="btn btn-primary" onclick="downloadHtml()">Download HTML</button>
+    <button class="btn" onclick="resetEdits()">Reset to original</button>
+    <span class="save-pill" id="save-pill">Saved</span>
+  </div>
+
+  <!-- ── Context note ── -->
+  <div class="note-card">
+    <strong>Context: </strong><span id="note-ctx" contenteditable="true" spellcheck="false">The ClaimsAdvisor DLP extractor reads a Departmental Level Procedure document and produces a structured flow graph that a claim reviewer can verify in the PoC. The pipeline below describes the current implementation and the proposed stages that complete it.</span>
+  </div>
+
+  <!-- ════════════════════════════════════════════
+       IMPLEMENTED STAGES
+  ═══════════════════════════════════════════════ -->
+  <div class="section-label">Implemented</div>
+
+  <!-- Stage 1 -->
+  <div class="stage-card">
+    <div class="stage-num">1</div>
+    <div class="stage-body">
+      <div class="stage-header">
+        <div class="stage-name" id="s1-name" contenteditable="true" spellcheck="false">Source</div>
+      </div>
+      <div class="stage-desc" id="s1-desc" contenteditable="true" spellcheck="false">Load the raw DLP transcript from the source PDF. For scanned PDFs the document goes through an OCR transcription pass followed by a vision verification re-read to ensure no sections are missed. A critical requirement at this stage is faithful markdown formatting — headings, numbered lists, and tables must be preserved structurally, not flattened to plain text. Tables in particular were an early failure point: OCR would collapse multi-column tables into unstructured runs of text, losing the row-by-column relationships that carry conditional logic. The transcript must reproduce these as properly formatted markdown tables so downstream stages can distinguish table rows from prose steps.</div>
+      <div class="example-block">
+        <div class="example-label">Example</div>
+        <div class="example-text" id="s1-ex" contenteditable="true" spellcheck="false">CLH27 "Duplicate Claim Editing" — scanned PDF processed through OCR and vision-verified. The "Service Area Matrix" table (region vs action columns) was initially transcribed as a flat list with no column boundaries. After the fix, it is preserved as a markdown table with headers, making each row parseable as a distinct regional instruction downstream.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stage 2 -->
+  <div class="stage-card">
+    <div class="stage-num">2</div>
+    <div class="stage-body">
+      <div class="stage-header">
+        <div class="stage-name" id="s2-name" contenteditable="true" spellcheck="false">Split</div>
+      </div>
+      <div class="stage-desc" id="s2-desc" contenteditable="true" spellcheck="false">Segment the transcript into logical sections using the document's heading structure. Each section is a distinct part of the DLP — a numbered task, a regional preamble, or a reference table. Splitting is necessary because complex DLPs can run to 8,000–12,000 words — sending the full document to the LLM in a single call exceeds context limits and degrades output quality for downstream stages like tagging and node building. By splitting first, each stage operates on one section at a time, keeping every LLM call within reliable bounds.</div>
+      <div class="example-block" style="margin-bottom:8px">
+        <div class="example-label">Example — section types</div>
+        <div class="example-text" id="s2-ex" contenteditable="true" spellcheck="false">AUH12 splits into 14 sections tagged as preamble (regional overview text with no numbered steps) or task (a "To resolve…" or "To link…" heading followed by numbered procedural steps). Reference tables such as "Service Area Matrix" are identified as their own section type.</div>
+      </div>
+      <div class="example-block">
+        <div class="example-label">Example — why splitting matters</div>
+        <div class="example-text" id="s2-ex2" contenteditable="true" spellcheck="false">PRP10 is ~10,000 words covering 8 contract-language methods across 5 regions. Without splitting, a single tagging call would silently truncate or confuse steps from different sections. After splitting, each of the 20+ task sections is tagged independently — the LLM sees only the 300–600 words relevant to that section.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stage 3 -->
+  <div class="stage-card">
+    <div class="stage-num">3</div>
+    <div class="stage-body">
+      <div class="stage-header">
+        <div class="stage-name" id="s3-name" contenteditable="true" spellcheck="false">Outline</div>
+      </div>
+      <div class="stage-desc" id="s3-desc" contenteditable="true" spellcheck="false">Classify each section as preamble or task and assign its region. The outline also determines whether the DLP instructs processing at claim level or service-line level — this flag is stored here and used downstream to control how the node builder structures loops and iterations within a task.</div>
+      <div class="example-block" style="margin-bottom:8px">
+        <div class="example-label">Example — Region classification</div>
+        <div class="example-text" id="s3-ex1" contenteditable="true" spellcheck="false">AUH12 outline identifies 6 regional task groups — California (NCAL / SCAL), Northwest, Mid-Atlantic, Georgia, Hawaii, and Choice Products.</div>
+      </div>
+      <div class="example-block">
+        <div class="example-label">Example — Processing level</div>
+        <div class="example-text" id="s3-ex2" contenteditable="true" spellcheck="false">DUP01 outline detects "for each line on the claim" language → flagged as service-line-level. CLH27 and AUH12 operate on the claim as a whole → claim-level.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stage 4 -->
+  <div class="stage-card">
+    <div class="stage-num">4</div>
+    <div class="stage-body">
+      <div class="stage-header">
+        <div class="stage-name" id="s4-name" contenteditable="true" spellcheck="false">Tag</div>
+      </div>
+      <div class="stage-desc" id="s4-desc" contenteditable="true" spellcheck="false">Break each section into leaf units — individual steps, table rows, callouts, and preamble checks. Each unit is tagged with region, branch, excludes_region, step number, table_kind, and verbatim source text. These tags drive gate node generation downstream and ensure every conditional is captured before any LLM is called.</div>
+      <div class="example-block">
+        <div class="example-label">Example</div>
+        <div class="example-text" id="s4-ex" contenteditable="true" spellcheck="false">CLH27 step 4 of "Resolve hold (California - NCAL)" → region=NCAL, step=4, branch=null, excludes_region=null, verbatim: "If a duplicate hold exists, check the original claim in CICS to confirm the dates of service…"</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stage 5 -->
+  <div class="stage-card">
+    <div class="stage-num">5</div>
+    <div class="stage-body">
+      <div class="stage-header">
+        <div class="stage-name" id="s5-name" contenteditable="true" spellcheck="false">Group</div>
+      </div>
+      <div class="stage-desc" id="s5-desc" contenteditable="true" spellcheck="false">Arrange leaf units into a regional hierarchy using the tags from Stage 4. Steps shared across all regions appear under all-markets; region-specific steps sit under their own group. This structure feeds the node builder and is also how regional claim paths are surfaced to reviewers in the PoC.</div>
+      <div class="example-block">
+        <div class="example-label">Example</div>
+        <div class="example-text" id="s5-ex" contenteditable="true" spellcheck="false">PRP10 groups into: All markets (default contract language steps) → California (CCA / NCAL / SCAL sub-groups) → Georgia → Northwest → Choice Products — each group containing only the steps applicable to that region.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════
+       PROPOSED STAGES
+  ═══════════════════════════════════════════════ -->
+  <div class="section-label proposed">Proposed · For Discussion</div>
+
+  <!-- Stage 6 -->
+  <div class="stage-card proposed">
+    <div class="stage-num">6</div>
+    <div class="stage-body">
+      <div class="stage-header">
+        <div class="stage-name" id="s6-name" contenteditable="true" spellcheck="false">Node Builder</div>
+        <span class="stage-badge">Proposed · Task-level granularity</span>
+      </div>
+      <div class="stage-desc" id="s6-desc" contenteditable="true" spellcheck="false">For each task from the Outline, collect all its tagged leaf units and send the complete task context to the LLM. The LLM extracts a self-contained mini flow graph — actions, decisions, and end nodes representing the procedural logic of that task. Gate nodes for region exclusions and branch scopes are prepended deterministically from the tags produced in Stage 4. The processing-level flag from Stage 3 controls structure: claim-level tasks produce a linear flow; service-line-level tasks include a per-line loop construct. Granularity at the task level gives the LLM enough context to understand the full step sequence without being overwhelmed by the entire DLP.</div>
+      <div class="example-block" style="margin-bottom:8px">
+        <div class="example-label">Example — Claim-level task (PRP10)</div>
+        <div class="example-text" id="s6-ex1" contenteditable="true" spellcheck="false">Task "Price claim using default contract language" → LLM extracts: Verify contract exists (decision) → Identify pricing method (decision) → Apply ABA/PFS formula (action) → Calculate line total (action) → Done. Gate nodes for "Not applicable to Choice Products" are prepended from tags.</div>
+      </div>
+      <div class="example-block">
+        <div class="example-label">Example — Service-line-level task (DUP01)</div>
+        <div class="example-text" id="s6-ex2" contenteditable="true" spellcheck="false">Task "Identify duplicate service lines" → LLM models a per-line iteration: For each service line → Compare against original claim (action) → Duplicate found? (decision) → Yes: flag line / No: continue to next line → All lines processed → Done.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stage 7 -->
+  <div class="stage-card proposed">
+    <div class="stage-num">7</div>
+    <div class="stage-body">
+      <div class="stage-header">
+        <div class="stage-name" id="s7-name" contenteditable="true" spellcheck="false">Assembly</div>
+        <span class="stage-badge">Proposed</span>
+      </div>
+      <div class="stage-desc" id="s7-desc" contenteditable="true" spellcheck="false">Connect the per-task flow graphs in DLP document order. Cross-task transitions, fallback paths, and regional routing are wired using the structure already established in Outline and Group — no additional LLM calls at this stage. The assembler decides how tasks chain: whether a task's end connects directly to the next task, branches into a regional alternative, or falls back when a primary path yields no result. The design of this stage depends on the shape of the output produced by Stage 6.</div>
+      <div class="example-block" style="margin-bottom:8px">
+        <div class="example-label">Example — Fallback routing (PRP10)</div>
+        <div class="example-text" id="s7-ex1" contenteditable="true" spellcheck="false">Task "Price claim using default contract language" ends with no default found → assembler routes to "Identify applicable regional scenario" task. The routing instruction comes from the DLP itself, not re-inferred by the LLM.</div>
+      </div>
+      <div class="example-block" style="margin-bottom:8px">
+        <div class="example-label">Example — Sequential tasks (PRP10)</div>
+        <div class="example-text" id="s7-ex2" contenteditable="true" spellcheck="false">Task "Price external claim" completes → assembler wires to "Apply modifier pricing" task for claims where modifiers are present. The modifier task is on a conditional branch — only on-path when the claim has qualifying modifiers.</div>
+      </div>
+      <div class="example-block">
+        <div class="example-label">Example — Regional routing (AUH12)</div>
+        <div class="example-text" id="s7-ex3" contenteditable="true" spellcheck="false">After task "Resolve authorization not found hold" — assembler routes the California path to "Link a referral" task; routes claims requiring escalation to "Route UB claim to Clinical Review". Each branch is determined by the regional group structure from Stage 5.</div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ════════════════════════════════════════════
+       FRONTEND UI / UX
+  ═══════════════════════════════════════════════ -->
+  <div class="section-label frontend">Reviewer Experience · Frontend · Proposed</div>
+
+  <!-- UI Card A: Path filter & highlighting -->
+  <div class="ui-card">
+    <div class="ui-icon">⬡</div>
+    <div class="stage-body">
+      <div class="stage-header">
+        <div class="stage-name" id="ui1-name" contenteditable="true" spellcheck="false">Regional &amp; Task Path Filtering</div>
+        <span class="stage-badge">Proposed</span>
+      </div>
+      <div class="stage-desc" id="ui1-desc" contenteditable="true" spellcheck="false">The flow graph viewer gains region and task selectors driven directly by the Group output (Stage 5). When a reviewer selects a region — for example California NCAL — the flow graph highlights only the nodes on that claim path; all other nodes are greyed out. Selecting a specific task further narrows the view to that task's mini-graph. The right panel shows only the active path's nodes in sequence, making it straightforward to read and verify the exact steps a claim of that type would follow.</div>
+      <div class="example-block" style="margin-bottom:8px">
+        <div class="example-label">Example — Region filter (AUH12)</div>
+        <div class="example-text" id="ui1-ex1" contenteditable="true" spellcheck="false">Reviewer selects "California — NCAL" → flow highlights the NCAL path through "Resolve authorization not found hold", "Link a referral", and "Route UB claim to Clinical Review". Georgia and Northwest nodes are greyed. Right panel lists only the 12 nodes on the NCAL path.</div>
+      </div>
+      <div class="example-block">
+        <div class="example-label">Example — Task filter (PRP10)</div>
+        <div class="example-text" id="ui1-ex2" contenteditable="true" spellcheck="false">Reviewer selects task "Price claim using default contract language" → flow zooms to that task's mini-graph. Regional gate nodes at the entry show which markets this task applies to. Right panel lists each node with its label, description, and source DLP text.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- UI Card B: Coverage & extraction review -->
+  <div class="ui-card">
+    <div class="ui-icon">✓</div>
+    <div class="stage-body">
+      <div class="stage-header">
+        <div class="stage-name" id="ui2-name" contenteditable="true" spellcheck="false">Step-level Extraction Review &amp; Coverage</div>
+        <span class="stage-badge">Proposed</span>
+      </div>
+      <div class="stage-desc" id="ui2-desc" contenteditable="true" spellcheck="false">At two points in the extraction pipeline — after Outline (Stage 3) and after Tag (Stage 4) — the reviewer can inspect the structured output before it flows forward. This surfaces errors early: a missed task or a mis-assigned region is far easier to correct at the outline stage than after nodes have been built. Rather than blocking the pipeline, these are informational review panels that the reviewer can check at any point.</div>
+      <div class="example-block" style="margin-bottom:8px">
+        <div class="example-label">After Outline (Stage 3) — task &amp; region list</div>
+        <div class="example-text" id="ui2-ex1" contenteditable="true" spellcheck="false">Reviewer sees the extracted task list: task name, region, and section type (preamble / task). They can confirm all expected tasks are present — e.g. AUH12 should have 14 sections across 6 regions. Any missing or miscategorised section is visible here before tagging runs.</div>
+      </div>
+      <div class="example-block" style="margin-bottom:14px">
+        <div class="example-label">After Tag (Stage 4) — coverage summary</div>
+        <div class="example-text" id="ui2-ex2" contenteditable="true" spellcheck="false">Reviewer sees a summary table: total units tagged, step count per region, branch conditions captured, table rows parsed, and callouts (warnings / tips / notes). This confirms the tagging covered all sections — including reference tables that are easy to miss. For example PRP10 should show 8 distinct contract-language branches and multiple pricing tables; a short count here flags an incomplete extraction before grouping or node building begins.</div>
+      </div>
+
+      <div style="font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#0f766e;margin-bottom:8px;">Alternative approach</div>
+      <div class="example-block">
+        <div class="example-label">Coverage check in the final flow review (right panel)</div>
+        <div class="example-text" id="ui2-alt" contenteditable="true" spellcheck="false">Rather than surfacing coverage at the extraction stages, the coverage check could live in the final PoC review — in the right panel alongside the node details. Since the tag data (Stage 4) records every section, step, and table row in the DLP, the right panel can show a coverage summary: how many tagged units from the DLP map to at least one node in the final graph, and which ones do not. This gives the reviewer confidence that the entire DLP is represented in the flow — not just that the extraction ran, but that nothing was dropped between tagging and the final assembled graph. A short coverage bar or count (e.g. "143 / 144 units covered") makes this scannable at a glance.</div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- .page -->
+
+<script>
+  const STORAGE_KEY = 'claims_approach_v1';
+  const EDITABLE_IDS = [
+    'doc-title','doc-subtitle','doc-date','note-ctx',
+    's1-name','s1-desc','s1-ex',
+    's2-name','s2-desc','s2-ex','s2-ex2',
+    's3-name','s3-desc','s3-ex1','s3-ex2',
+    's4-name','s4-desc','s4-ex',
+    's5-name','s5-desc','s5-ex',
+    's6-name','s6-desc','s6-ex1','s6-ex2',
+    's7-name','s7-desc','s7-ex1','s7-ex2','s7-ex3',
+    'ui1-name','ui1-desc','ui1-ex1','ui1-ex2',
+    'ui2-name','ui2-desc','ui2-ex1','ui2-ex2','ui2-alt',
+  ];
+
+  function saveAll() {
+    const data = {};
+    EDITABLE_IDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) data[id] = el.innerHTML;
+    });
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    const pill = document.getElementById('save-pill');
+    pill.classList.add('show');
+    setTimeout(() => pill.classList.remove('show'), 1400);
+  }
+
+  function loadSaved() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const data = JSON.parse(raw);
+      EDITABLE_IDS.forEach(id => {
+        const el = document.getElementById(id);
+        if (el && data[id] !== undefined) el.innerHTML = data[id];
+      });
+    } catch(e) {}
+  }
+
+  function resetEdits() {
+    if (!confirm('Reset all edits to the original text?')) return;
+    localStorage.removeItem(STORAGE_KEY);
+    location.reload();
+  }
+
+  function downloadHtml() {
+    // Grab current HTML, inject edited content, strip the toolbar and script
+    const clone = document.documentElement.cloneNode(true);
+    EDITABLE_IDS.forEach(id => {
+      const src = document.getElementById(id);
+      const dst = clone.querySelector('#' + id);
+      if (src && dst) dst.innerHTML = src.innerHTML;
+    });
+    clone.querySelector('.toolbar')?.remove();
+    clone.querySelectorAll('script').forEach(s => s.remove());
+    const blob = new Blob(['<!DOCTYPE html>\n' + clone.outerHTML], { type: 'text/html' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'claimsadvisor_extractor_approach.html';
+    a.click();
+  }
+
+  // Auto-save 600ms after last keystroke
+  let saveTimer;
+  document.addEventListener('input', e => {
+    if (e.target.hasAttribute('contenteditable')) {
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(saveAll, 600);
+    }
+  });
+
+  loadSaved();
+</script>
+</body>
+</html>

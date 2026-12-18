@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flow Visualizer — Claims Advisor</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,sans-serif;background:#f0f2f5;color:#1a1a2e;overflow:hidden;height:100vh;display:flex;flex-direction:column}
+
+/* ── Top bar ──────────────────────────────────────────────────── */
+#topbar{height:52px;background:white;border-bottom:1px solid #dde0e6;display:flex;align-items:center;gap:10px;padding:0 16px;flex-shrink:0;z-index:100}
+#topbar .logo{width:30px;height:30px;background:#003B71;border-radius:7px;display:flex;align-items:center;justify-content:center;color:white;font-weight:900;font-size:11px;flex-shrink:0;letter-spacing:-0.5px}
+#dlp-title{font-size:13.5px;font-weight:700;color:#1a1a2e;max-width:400px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badge{background:#E6F0F6;color:#003B71;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.badge.active{background:#e6f4ec;color:#0f7b3a}
+.badge.warning{background:#fff3e0;color:#b85c00}
+#dlp-meta{font-size:11.5px;color:#888;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:320px}
+#topbar .spacer{flex:1;min-width:8px}
+#zoom-controls{display:none;align-items:center;gap:4px}
+.zbtn{padding:4px 10px;border:1px solid #dde0e6;border-radius:5px;cursor:pointer;background:white;font-size:12px}
+.zbtn:hover{background:#f4f4f8}
+#zdsp{font-size:12px;color:#666;min-width:44px;text-align:center}
+#upload-btn{display:flex;align-items:center;gap:6px;padding:6px 14px;background:#003B71;color:white;border:none;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;flex-shrink:0}
+#upload-btn:hover{background:#002a52}
+#doc-refs-btn{display:none;padding:5px 10px;border:1px solid #dde0e6;border-radius:6px;cursor:pointer;background:white;font-size:12px;color:#555;white-space:nowrap;flex-shrink:0}
+#doc-refs-btn:hover{background:#f4f4f8}
+
+/* ── Main layout ──────────────────────────────────────────────── */
+#main{flex:1;display:flex;overflow:hidden;position:relative}
+
+/* ── Left: DLP Reference Index ────────────────────────────────── */
+#ref-panel{width:264px;min-width:220px;background:white;border-right:1px solid #dde0e6;display:flex;flex-direction:column;overflow:hidden;flex-shrink:0}
+#ref-panel-head{padding:11px 13px 8px;border-bottom:1px solid #eee;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+#ref-panel-head .ph-title{font-size:12px;font-weight:700;color:#003B71;display:flex;align-items:center;gap:5px}
+#ref-panel-count{font-size:10.5px;color:#aaa;font-weight:400}
+#ref-stats{display:flex;gap:0;border-bottom:1px solid #eee;flex-shrink:0}
+.rstat{flex:1;padding:8px 10px;border-right:1px solid #eee;display:flex;flex-direction:column;align-items:center}
+.rstat:last-child{border-right:none}
+.rstat-val{font-size:16px;font-weight:800;color:#003B71}
+.rstat-lbl{font-size:9.5px;color:#aaa;text-transform:uppercase;letter-spacing:0.04em;text-align:center}
+#ref-search{margin:8px;padding:6px 9px;border:1px solid #dde0e6;border-radius:5px;font-size:12px;outline:none;flex-shrink:0;display:none}
+#ref-search:focus{border-color:#003B71;box-shadow:0 0 0 2px rgba(0,59,113,0.1)}
+#ref-list{flex:1;overflow-y:auto;padding:3px 0}
+.ref-item{display:flex;align-items:flex-start;gap:8px;padding:7px 13px;cursor:pointer;border-left:3px solid transparent;transition:background 0.1s,border-color 0.1s}
+.ref-item:hover{background:#f5f7fb}
+.ref-item.active{background:#EBF2F9;border-left-color:#003B71}
+.ref-dot{width:8px;height:8px;border-radius:50%;background:#6c3fc5;flex-shrink:0;margin-top:3px}
+.ref-text{font-size:11.5px;color:#2c3e50;line-height:1.4;flex:1;word-break:break-word}
+.ref-cnt{font-size:10.5px;font-weight:700;background:#E6F0F6;color:#003B71;border-radius:999px;padding:1px 6px;flex-shrink:0;margin-top:1px}
+.ref-empty{font-size:12px;color:#bbb;padding:28px 14px;text-align:center;line-height:1.6}
+
+/* ── Center: Canvas ───────────────────────────────────────────── */
+#canvas-wrap{flex:1;overflow:hidden;cursor:grab;position:relative;background:#f0f2f5}
+#canvas-wrap.dragging{cursor:grabbing}
+#canvas-inner{position:absolute;top:0;left:0;transform-origin:0 0;will-change:transform}
+#empty-state{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;pointer-events:none}
+#empty-state .ei{font-size:60px;opacity:0.18}
+#empty-state p{font-size:13px;color:#aaa}
+#legend{position:absolute;top:12px;right:14px;background:white;border:1px solid #dde0e6;border-radius:8px;padding:9px 12px;font-size:11px;color:#555;box-shadow:0 2px 6px rgba(0,0,0,.07);display:none}
+.lr{display:flex;align-items:center;gap:6px;margin-bottom:4px}.lr:last-child{margin-bottom:0}
+.ls{width:13px;height:9px;border-radius:2px;flex-shrink:0}
+#hint{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);font-size:11px;color:#888;background:white;border:1px solid #dde0e6;border-radius:7px;padding:6px 12px;box-shadow:0 1px 4px rgba(0,0,0,.06);white-space:nowrap;pointer-events:none;display:none}
+
+/* ── Right: Node Details ──────────────────────────────────────── */
+#detail-panel{width:0;min-width:0;background:white;border-left:1px solid #dde0e6;display:flex;flex-direction:column;overflow:hidden;flex-shrink:0;transition:width 0.2s,min-width 0.2s}
+#detail-panel.open{width:320px;min-width:280px}
+#detail-head{padding:10px 14px;border-bottom:1px solid #eee;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+#detail-head h3{font-size:12px;font-weight:700;color:#003B71}
+#detail-close{cursor:pointer;color:#999;font-size:15px;border:none;background:none;padding:2px 6px;border-radius:4px;line-height:1}
+#detail-close:hover{background:#f4f4f8;color:#333}
+#detail-body{flex:1;overflow-y:auto;padding:13px 14px}
+
+/* Detail content pieces */
+.dt-type-badge{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700;margin-bottom:10px}
+.dt-start{background:#E6F0F6;color:#003B71}
+.dt-end{background:#e6f4ec;color:#0f7b3a}
+.dt-decision{background:#fffbdd;color:#7a5800;border:1px solid #e8c800}
+.dt-action{background:#deeeff;color:#0b5ed7}
+.dt-label{font-size:14px;font-weight:700;color:#1a1a2e;margin-bottom:5px;line-height:1.35}
+.dt-id{font-size:10.5px;color:#bbb;font-family:monospace;margin-bottom:13px}
+
+/* DLP Reference box — the hero element */
+.dlp-ref-box{background:linear-gradient(135deg,#003B71 0%,#1565c0 100%);color:white;border-radius:9px;padding:11px 13px;margin-bottom:15px}
+.dlp-ref-box .drb-header{font-size:10px;font-weight:700;opacity:0.7;letter-spacing:0.06em;text-transform:uppercase;margin-bottom:5px;display:flex;align-items:center;gap:5px}
+.dlp-ref-box .drb-value{font-size:13px;font-weight:600;line-height:1.4}
+.no-ref-box{background:#f8f8fb;color:#bbb;border-radius:8px;padding:8px 12px;margin-bottom:14px;font-size:11.5px;font-style:italic;border:1px dashed #e0e0e8}
+
+.ds{margin-bottom:14px}
+.ds-title{font-size:10.5px;font-weight:700;color:#aaa;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:6px}
+.ds-desc{font-size:12px;color:#3a3a4a;line-height:1.55}
+.inp-row{font-size:11.5px;color:#555;background:#f8f9fc;border:1px solid #eee;border-radius:5px;padding:5px 8px;margin-bottom:4px}
+.inp-var{font-family:monospace;color:#0b5ed7;font-size:11px}
+.inp-src{color:#aaa;font-size:10.5px;margin-top:1px}
+.val-box{font-family:monospace;font-size:11px;color:#1a1a2e;background:#f8f9fc;border:1px solid #eee;border-radius:5px;padding:7px 9px;line-height:1.55;word-break:break-all}
+.out-row{display:flex;align-items:flex-start;gap:6px;font-size:11.5px;margin-bottom:5px;flex-wrap:wrap}
+.out-cond{font-weight:700;padding:1px 8px;border-radius:4px;font-size:11px;flex-shrink:0}
+.oc-yes{background:#e6f4ec;color:#0f7b3a}
+.oc-no{background:#fdecea;color:#b3261e}
+.out-lbl{color:#555;flex:1;min-width:0;word-break:break-word}
+.out-tgt{font-family:monospace;font-size:10px;color:#aaa;white-space:nowrap}
+.rv-badge{display:inline-block;padding:2px 9px;border-radius:4px;font-size:11px;font-weight:700}
+.rv-accepted{background:#e6f4ec;color:#0f7b3a}
+.rv-edited{background:#fff3e0;color:#b85c00}
+.rv-rejected{background:#fdecea;color:#b3261e}
+.rv-pending{background:#f4f4f8;color:#666}
+.src-box{font-size:11px;color:#666;background:#fafafa;border:1px solid #eee;border-radius:5px;padding:6px 9px}
+.src-box b{color:#444}
+.act-box{font-family:monospace;font-size:10.5px;color:#1a1a2e;background:#f4f0ff;border:1px solid #d8cdf0;border-radius:5px;padding:7px 9px;white-space:pre-wrap;word-break:break-all;line-height:1.5}
+
+/* ── Upload overlay ───────────────────────────────────────────── */
+#upload-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.55);display:flex;align-items:center;justify-content:center;z-index:1000}
+#upload-overlay.hidden{display:none}
+#upload-card{background:white;border-radius:16px;padding:36px 44px;text-align:center;max-width:480px;width:90%;box-shadow:0 24px 64px rgba(0,0,0,.22)}
+.uc-icon{font-size:44px;margin-bottom:14px}
+#upload-card h2{font-size:20px;font-weight:800;color:#1a1a2e;margin-bottom:8px}
+#upload-card p{font-size:13px;color:#666;line-height:1.55;margin-bottom:22px}
+#drop-zone{border:2px dashed #c8d2e0;border-radius:10px;padding:26px;cursor:pointer;transition:border-color 0.2s,background 0.2s;margin-bottom:14px}
+#drop-zone:hover,#drop-zone.drag-over{border-color:#003B71;background:#f0f5fb}
+#drop-zone p{font-size:13px;color:#999;margin:0}
+#drop-zone strong{color:#003B71}
+#drop-zone code{background:#f4f4f8;border-radius:3px;padding:1px 4px;font-size:11.5px}
+#file-input{display:none}
+.or-div{font-size:12px;color:#ccc;margin:12px 0}
+#load-sample-btn{background:none;border:1px solid #dde0e6;border-radius:6px;padding:7px 18px;font-size:12px;cursor:pointer;color:#555}
+#load-sample-btn:hover{background:#f4f4f8}
+
+/* ── Doc refs modal ───────────────────────────────────────────── */
+#doc-modal{position:fixed;inset:0;background:rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;z-index:999}
+#doc-modal.hidden{display:none}
+#doc-card{background:white;border-radius:12px;padding:28px 32px;max-width:480px;width:90%;box-shadow:0 16px 48px rgba(0,0,0,0.18)}
+#doc-card h3{font-size:15px;font-weight:800;color:#003B71;margin-bottom:16px}
+.doc-row{display:flex;gap:10px;margin-bottom:10px;font-size:12.5px;align-items:flex-start}
+.doc-row .dr-label{color:#888;width:130px;flex-shrink:0;font-weight:600;padding-top:1px}
+.doc-row .dr-value{color:#1a1a2e;word-break:break-word;flex:1}
+.doc-row .dr-value a{color:#003B71}
+#doc-close{margin-top:18px;padding:7px 18px;background:#003B71;color:white;border:none;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer}
+#doc-close:hover{background:#002a52}
+
+/* Scrollbars */
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#ddd;border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:#bbb}
+
+/* SVG hover */
+.nd{cursor:pointer}
+.nd:hover polygon,.nd:hover rect{filter:brightness(0.93)}
+</style>
+</head>
+<body>
+
+<!-- Top bar -->
+<div id="topbar">
+  <div class="logo">CA</div>
+  <div id="dlp-title">Flow Visualizer</div>
+  <span id="dlp-version" class="badge" style="display:none"></span>
+  <span id="dlp-status" class="badge" style="display:none"></span>
+  <div id="dlp-meta" style="display:none"></div>
+  <div class="spacer"></div>
+  <div id="zoom-controls">
+    <span id="zdsp">100%</span>
+    <button class="zbtn" id="btn-zi">＋</button>
+    <button class="zbtn" id="btn-zo">－</button>
+    <button class="zbtn" id="btn-zf">Fit</button>
+  </div>
+  <button id="doc-refs-btn" title="View document references">📋 Doc Info</button>
+  <button id="upload-btn" onclick="showUpload()">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+    Upload JSON
+  </button>
+</div>
+
+<!-- Main layout -->
+<div id="main">
+
+  <!-- Left: DLP Reference Index -->
+  <div id="ref-panel">
+    <div id="ref-panel-head">
+      <span class="ph-title">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#003B71" stroke-width="2.5"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+        DLP References
+      </span>
+      <span id="ref-panel-count"></span>
+    </div>
+    <div id="ref-stats"></div>
+    <input type="text" id="ref-search" placeholder="Search references…" oninput="filterRefs(this.value)">
+    <div id="ref-list">
+      <div class="ref-empty">Upload a flow JSON<br>to explore DLP references</div>
+    </div>
+  </div>
+
+  <!-- Center: Canvas -->
+  <div id="canvas-wrap">
+    <div id="canvas-inner">
+      <svg id="main-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+    <div id="empty-state">
+      <div class="ei">⬡</div>
+      <p>Upload a <strong>.flow.json</strong> file to visualize</p>
+    </div>
+    <div id="legend">
+      <div class="lr"><div class="ls" style="background:#fff5b3;border:1.5px solid #dcb800"></div>Decision</div>
+      <div class="lr"><div class="ls" style="background:#cfe2ff;border:1.5px solid #0b5ed7"></div>Action</div>
+      <div class="lr"><div class="ls" style="background:#e6f4ec;border:1.5px solid #0f7b3a"></div>End state</div>
+      <div class="lr"><div class="ls" style="background:#E6F0F6;border:1.5px solid #003B71"></div>Start</div>
+      <div class="lr" style="margin-top:6px;padding-top:6px;border-top:1px solid #eee">
+        <div style="width:9px;height:9px;border-radius:50%;background:#6c3fc5;flex-shrink:0"></div>Has DLP ref
+      </div>
+    </div>
+    <div id="hint">Scroll = zoom &nbsp;·&nbsp; Drag = pan &nbsp;·&nbsp; Click node = details</div>
+  </div>
+
+  <!-- Right: Node Details -->
+  <div id="detail-panel">
+    <div id="detail-head">
+      <h3>Node Details</h3>
+      <button id="detail-close" onclick="closeDetail()">✕</button>
+    </div>
+    <div id="detail-body">
+      <div class="ref-empty">Click a node to see its details</div>
+    </div>
+  </div>
+
+</div><!-- #main -->
+
+<!-- Upload overlay -->
+<div id="upload-overlay" class="hidden">
+  <div id="upload-card">
+    <div class="uc-icon">📊</div>
+    <h2>Flow Visualizer</h2>
+    <p>Upload a Claims Advisor <strong>flow JSON</strong> to explore the decision tree, inspect each node, and navigate DLP section references.</p>
+    <div id="drop-zone" onclick="document.getElementById('file-input').click()"
+         ondragover="dzOver(event)" ondragleave="dzLeave()" ondrop="dzDrop(event)">
+      <p><strong>Click to browse</strong> or drag &amp; drop a <code>.flow.json</code> file</p>
+    </div>
+    <input type="file" id="file-input" accept=".json,.flow.json" onchange="onFileSelect(event)">
+    <div class="or-div">— or —</div>
+    <button id="load-sample-btn" onclick="loadSample()">Load AUH12 sample</button>
+  </div>
+</div>
+
+<!-- Document References modal -->
+<div id="doc-modal" class="hidden">
+  <div id="doc-card">
+    <h3>Document References</h3>
+    <div id="doc-modal-body"></div>
+    <button id="doc-close" onclick="document.getElementById('doc-modal').classList.add('hidden')">Close</button>
+  </div>
+</div>
+
+<script>
+// ──────────────────────────────────────────────────────────────────
+// State
+// ──────────────────────────────────────────────────────────────────
+let flowData = null;
+let selectedNodeId = null;
+let selectedRefIdx = null;
+let allRefs = [];
+let filteredRefs = [];
+let hasDragged = false;
+
+// ──────────────────────────────────────────────────────────────────
+// Node geometry constants
+// ──────────────────────────────────────────────────────────────────
+const DEC_W=170,DEC_H=110,ACT_W=180,ACT_H=70,STA_W=160,STA_H=40,END_W=140,END_H=36;
+
+function nw(n){return n.type==='decision'?DEC_W:n.type==='action'?ACT_W:n.type==='start'?STA_W:END_W}
+function nh(n){return n.type==='decision'?DEC_H:n.type==='action'?ACT_H:n.type==='start'?STA_H:END_H}
+
+function esc(s){return(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+
+function wrap(text,maxPx,charPx=6.5){
+  const mc=Math.max(8,Math.floor(maxPx/charPx));
+  const words=text.split(' ');const lines=[];let cur='';
+  for(const w of words){const c=cur?cur+' '+w:w;if(c.length>mc&&cur){lines.push(cur);cur=w}else cur=c}
+  if(cur)lines.push(cur);return lines;
+}
+function mtext(lines,cx,cy,lh){
+  const tot=(lines.length-1)*lh;const sy=cy-tot/2+4;
+  return lines.map((l,i)=>`<tspan x="${cx}" y="${sy+i*lh}">${esc(l)}</tspan>`).join('');
+}
+
+function endColors(n){
+  const lbl=(n.label||'').toLowerCase(),k=(n.end_kind||'').toLowerCase();
+  if(k==='deny'||lbl.includes('denied')||lbl.includes('denial'))return['#fdecea','#b3261e'];
+  if(k==='pay'||lbl.includes('linked')||lbl.includes('paid')||lbl.includes('approved'))return['#e6f4ec','#0f7b3a'];
+  if(k==='route'||lbl.includes('routed')||lbl.includes('route'))return['#e7f0fb','#0b5ed7'];
+  if(k==='handoff'||lbl.includes('overrid')||lbl.includes('exception'))return['#fff3e0','#b85c00'];
+  return['#e6f4ec','#0f7b3a'];
+}
+
+function srcPt(n,handle){
+  if(n.type==='decision'){if(handle==='r')return[n.x+167,n.y+55];if(handle==='l')return[n.x+3,n.y+55];return[n.x+85,n.y+107]}
+  const w=nw(n),h=nh(n);
+  if(handle==='r')return[n.x+w,n.y+h/2];if(handle==='l')return[n.x,n.y+h/2];return[n.x+w/2,n.y+h];
+}
+function tgtPt(n){if(n.type==='decision')return[n.x+85,n.y+3];return[n.x+nw(n)/2,n.y]}
+
+// ──────────────────────────────────────────────────────────────────
+// SVG builders
+// ──────────────────────────────────────────────────────────────────
+function buildEdge(src,tgt,handle,label){
+  const[x1,y1]=srcPt(src,handle),[x2,y2]=tgtPt(tgt);
+  const lx=(x1+x2)/2,ly=(y1+y2)/2;
+  let d;
+  if(handle==='r'||handle==='l'){
+    const hcp=Math.max(Math.abs(x2-x1)/2,40),vcp=Math.abs(y2-y1)/3,dir=handle==='r'?1:-1;
+    d=`M${x1},${y1} C${x1+dir*hcp},${y1} ${x2},${y2-vcp} ${x2},${y2}`;
+  }else{const cp=Math.min(Math.abs(y2-y1)/2,80);d=`M${x1},${y1} C${x1},${y1+cp} ${x2},${y2-cp} ${x2},${y2}`}
+  let lbl='';
+  if(label){const lw=label.length*5.8+12;lbl=`<rect x="${lx-lw/2}" y="${ly-8}" width="${lw}" height="16" rx="3" fill="white" stroke="#e3e6ea"/><text x="${lx}" y="${ly+4}" text-anchor="middle" font-size="10" font-weight="700" fill="#003B71" font-family="system-ui,sans-serif">${esc(label)}</text>`}
+  return`<g class="eg"><path d="${d}" fill="none" stroke="#7e8893" stroke-width="1.5" marker-end="url(#arr)"/>${lbl}</g>`;
+}
+
+function buildNode(n,isHighlighted,isSelected,isDimmed){
+  const hasRef=!!n.rule_ref;
+  const op=isDimmed?0.18:1;
+  const sw=isSelected?2.8:1.6;
+  // Ref dot
+  const refDot=hasRef?`<circle cx="${n.x+nw(n)-5}" cy="${n.y+5}" r="5" fill="#6c3fc5" opacity="${isDimmed?0.18:0.92}"/>`:'';
+  // Selection ring
+  let ring='';
+  if(isSelected||isHighlighted){
+    const col=isSelected?'#003B71':'#6c3fc5';
+    const sw2=isSelected?2.5:2;const dash=isSelected?'6,3':'4,3';
+    if(n.type==='decision'){
+      ring=`<polygon points="${n.x+85},${n.y-5} ${n.x+172},${n.y+55} ${n.x+85},${n.y+115} ${n.x-2},${n.y+55}" fill="none" stroke="${col}" stroke-width="${sw2}" stroke-dasharray="${dash}" opacity="0.75"/>`;
+    }else{
+      ring=`<rect x="${n.x-5}" y="${n.y-5}" width="${nw(n)+10}" height="${nh(n)+10}" rx="12" fill="none" stroke="${col}" stroke-width="${sw2}" stroke-dasharray="${dash}" opacity="0.75"/>`;
+    }
+  }
+  const tip=esc([n.description,n.rule_ref?'DLP Ref: '+n.rule_ref:'','ID: '+n.id].filter(Boolean).join('\n'));
+
+  if(n.type==='decision'){
+    const cx=n.x+DEC_W/2,cy=n.y+DEC_H/2;const lines=wrap(n.label,120);
+    return`<g class="nd" data-id="${esc(n.id)}" style="opacity:${op}"><title>${tip}</title>${ring}<polygon points="${n.x+85},${n.y+3} ${n.x+167},${n.y+55} ${n.x+85},${n.y+107} ${n.x+3},${n.y+55}" fill="#fff5b3" stroke="#dcb800" stroke-width="${sw}"/><text text-anchor="middle" font-size="11" font-weight="600" fill="#5e4400" font-family="system-ui,sans-serif">${mtext(lines,cx,cy,13)}</text>${refDot}</g>`;
+  }
+  if(n.type==='action'){
+    const cx=n.x+ACT_W/2,cy=n.y+ACT_H/2;const lines=wrap(n.label,ACT_W-24);
+    return`<g class="nd" data-id="${esc(n.id)}" style="opacity:${op}"><title>${tip}</title>${ring}<rect x="${n.x}" y="${n.y}" width="${ACT_W}" height="${ACT_H}" rx="8" fill="#cfe2ff" stroke="#0b5ed7" stroke-width="${sw}"/><text text-anchor="middle" font-size="11.5" font-weight="600" fill="#1a3a76" font-family="system-ui,sans-serif">${mtext(lines,cx,cy,14)}</text>${refDot}</g>`;
+  }
+  if(n.type==='start'){
+    const cx=n.x+STA_W/2,cy=n.y+STA_H/2;
+    return`<g class="nd" data-id="${esc(n.id)}" style="opacity:${op}"><title>${tip}</title>${ring}<rect x="${n.x}" y="${n.y}" width="${STA_W}" height="${STA_H}" rx="20" fill="#E6F0F6" stroke="#003B71" stroke-width="${sw}"/><text x="${cx}" y="${cy+4}" text-anchor="middle" font-size="11.5" font-weight="700" fill="#003B71" font-family="system-ui,sans-serif">${esc(n.label)}</text>${refDot}</g>`;
+  }
+  // end
+  const[bg,fg]=endColors(n);const cx=n.x+END_W/2,cy=n.y+END_H/2;
+  return`<g class="nd" data-id="${esc(n.id)}" style="opacity:${op}"><title>${tip}</title>${ring}<rect x="${n.x}" y="${n.y}" width="${END_W}" height="${END_H}" rx="18" fill="${bg}" stroke="${fg}" stroke-width="${sw}"/><text x="${cx}" y="${cy+4}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${fg}" font-family="system-ui,sans-serif">${esc(n.label)}</text>${refDot}</g>`;
+}
+
+// ──────────────────────────────────────────────────────────────────
+// Render flow
+// ──────────────────────────────────────────────────────────────────
+function renderFlow(){
+  if(!flowData)return;
+  const nodes=flowData.nodes||[];
+  const nmap=new Map(nodes.map(n=>[n.id,n]));
+  const PAD=80;
+  const allX=nodes.flatMap(n=>[n.x,n.x+nw(n)]);
+  const allY=nodes.flatMap(n=>[n.y,n.y+nh(n)]);
+  const mx=Math.min(...allX)-PAD,my=Math.min(...allY)-PAD;
+  const vW=Math.max(...allX)+PAD-mx,vH=Math.max(...allY)+PAD-my;
+
+  let highlightedIds=new Set();
+  if(selectedRefIdx!==null&&filteredRefs[selectedRefIdx])highlightedIds=new Set(filteredRefs[selectedRefIdx].nodeIds);
+  const hasDim=highlightedIds.size>0;
+
+  // edges
+  let esvg='';
+  for(const n of nodes){
+    if(n.type==='decision'&&n.outputs){
+      for(const o of n.outputs){const t=nmap.get(o.target_node);if(t)esvg+=buildEdge(n,t,o.condition==='Yes'?'r':'b',o.label||o.condition);}
+    }else if((n.type==='action'||n.type==='start')&&n.next){const t=nmap.get(n.next);if(t)esvg+=buildEdge(n,t,'b');}
+  }
+
+  // nodes
+  let nsvg='';
+  for(const n of nodes){
+    const sel=n.id===selectedNodeId;
+    const hi=highlightedIds.has(n.id);
+    const dim=hasDim&&!hi&&!sel;
+    nsvg+=buildNode(n,hi,sel,dim);
+  }
+
+  const svg=document.getElementById('main-svg');
+  svg.setAttribute('width',vW);svg.setAttribute('height',vH);
+  svg.setAttribute('viewBox',`${mx} ${my} ${vW} ${vH}`);
+  svg._vw=vW;svg._vh=vH;
+  svg.innerHTML=`<defs>
+  <marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3z" fill="#7e8893"/></marker>
+  <pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#e1e3ea"/></pattern>
+</defs>
+<rect x="${mx}" y="${my}" width="${vW}" height="${vH}" fill="url(#dots)"/>
+${esvg}${nsvg}`;
+
+  svg.querySelectorAll('.nd').forEach(g=>{
+    g.addEventListener('click',e=>{
+      if(hasDragged)return;
+      e.stopPropagation();
+      const id=g.getAttribute('data-id');
+      selectNode(id);
+    });
+  });
+}
+
+// ──────────────────────────────────────────────────────────────────
+// Node selection & detail panel
+// ──────────────────────────────────────────────────────────────────
+function selectNode(id){
+  selectedNodeId=id;
+  renderFlow();
+  const node=(flowData.nodes||[]).find(n=>n.id===id);
+  showNodeDetail(node);
+  document.getElementById('detail-panel').classList.add('open');
+}
+
+function closeDetail(){
+  selectedNodeId=null;
+  document.getElementById('detail-panel').classList.remove('open');
+  renderFlow();
+}
+
+function showNodeDetail(node){
+  const body=document.getElementById('detail-body');
+  if(!node){body.innerHTML='<div class="ref-empty">Node not found</div>';return;}
+  const typeClass={start:'dt-start',end:'dt-end',decision:'dt-decision',action:'dt-action'}[node.type]||'dt-action';
+  const typeLabel={start:'Start',end:'End',decision:'Decision',action:'Action'}[node.type]||node.type;
+
+  let h=`<span class="dt-type-badge ${typeClass}">${typeLabel}</span>
+<div class="dt-label">${esc(node.label)}</div>
+<div class="dt-id">${esc(node.id)}</div>`;
+
+  // ── DLP Reference — hero box ───────────────────────────────────
+  if(node.rule_ref){
+    h+=`<div class="dlp-ref-box">
+  <div class="drb-header">
+    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+    DLP Reference
+  </div>
+  <div class="drb-value">${esc(node.rule_ref)}</div>
+</div>`;
+  }else{
+    h+=`<div class="no-ref-box">No DLP section reference on this node</div>`;
+  }
+
+  // Description
+  if(node.description){
+    h+=`<div class="ds"><div class="ds-title">Description</div><div class="ds-desc">${esc(node.description)}</div></div>`;
+  }
+
+  // Inputs
+  if(node.inputs&&node.inputs.length){
+    h+=`<div class="ds"><div class="ds-title">Inputs (${node.inputs.length})</div>`;
+    for(const inp of node.inputs){
+      h+=`<div class="inp-row"><span class="inp-var">${esc(inp.variable)}</span>`;
+      if(inp.data_model_variable)h+=` <span style="color:#ccc">→</span> <span style="font-size:10.5px;color:#555">${esc(inp.data_model_variable)}</span>`;
+      if(inp.data_model_source)h+=`<div class="inp-src">${esc(inp.data_model_source)}</div>`;
+      h+=`</div>`;
+    }
+    h+=`</div>`;
+  }
+
+  // Validation
+  if(node.validation){
+    h+=`<div class="ds"><div class="ds-title">Validation Logic</div><div class="val-box">${esc(node.validation)}</div></div>`;
+  }
+
+  // Branches
+  if(node.outputs&&node.outputs.length){
+    h+=`<div class="ds"><div class="ds-title">Branches</div>`;
+    for(const o of node.outputs){
+      const cc=o.condition.toLowerCase()==='yes'?'oc-yes':'oc-no';
+      h+=`<div class="out-row"><span class="out-cond ${cc}">${esc(o.condition)}</span><span class="out-lbl">${esc(o.label||'')}</span><span class="out-tgt">→ ${esc(o.target_node)}</span></div>`;
+    }
+    h+=`</div>`;
+  }
+
+  // Next
+  if(node.next){
+    h+=`<div class="ds"><div class="ds-title">Next</div><code style="font-size:11.5px;color:#0b5ed7">${esc(node.next)}</code></div>`;
+  }
+
+  // Action
+  if(node.action){
+    const argStr=node.action.args?JSON.stringify(node.action.args,null,2):'';
+    h+=`<div class="ds"><div class="ds-title">Action</div><div class="act-box">tool: ${esc(node.action.tool)}${argStr?'\nargs: '+esc(argStr):''}</div></div>`;
+  }
+
+  // Source anchor
+  if(node.source){
+    const s=node.source;
+    h+=`<div class="ds"><div class="ds-title">Source PDF</div><div class="src-box">`;
+    if(s.page)h+=`<b>Page ${s.page}</b>`;
+    if(s.section)h+=` · ${esc(s.section)}`;
+    if(s.confidence)h+=` · <i>${esc(s.confidence)}</i>`;
+    h+=`</div></div>`;
+  }
+
+  // Review state
+  const rvMap={accepted:'rv-accepted',edited:'rv-edited',rejected:'rv-rejected',pending:'rv-pending'};
+  if(node.review_state){
+    h+=`<div class="ds"><div class="ds-title">Review State</div><span class="rv-badge ${rvMap[node.review_state]||'rv-pending'}">${esc(node.review_state)}</span></div>`;
+  }
+
+  // Level
+  if(node.level){
+    h+=`<div class="ds"><div class="ds-title">Level</div><span class="rv-badge rv-pending">${esc(node.level)}</span></div>`;
+  }
+
+  // End kind
+  if(node.end_kind){
+    h+=`<div class="ds"><div class="ds-title">End Kind</div><span class="rv-badge rv-accepted">${esc(node.end_kind)}</span></div>`;
+  }
+
+  body.innerHTML=h;
+}
+
+// ──────────────────────────────────────────────────────────────────
+// DLP Reference index panel
+// ──────────────────────────────────────────────────────────────────
+function buildRefIndex(){
+  if(!flowData)return;
+  const nodes=flowData.nodes||[];
+  const rmap=new Map();
+  for(const n of nodes){
+    if(n.rule_ref){if(!rmap.has(n.rule_ref))rmap.set(n.rule_ref,[]);rmap.get(n.rule_ref).push(n.id);}
+  }
+  allRefs=[...rmap.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([ref,nodeIds])=>({ref,nodeIds}));
+  filteredRefs=[...allRefs];
+  selectedRefIdx=null;
+
+  // Stats
+  const s=flowData.summary||{};
+  const withRef=nodes.filter(n=>n.rule_ref).length;
+  document.getElementById('ref-stats').innerHTML=`
+    <div class="rstat"><span class="rstat-val">${s.total_rules||nodes.length}</span><span class="rstat-lbl">Nodes</span></div>
+    <div class="rstat"><span class="rstat-val">${s.decision_nodes||nodes.filter(n=>n.type==='decision').length}</span><span class="rstat-lbl">Decisions</span></div>
+    <div class="rstat"><span class="rstat-val">${withRef}</span><span class="rstat-lbl">With Ref</span></div>
+    <div class="rstat"><span class="rstat-val">${allRefs.length}</span><span class="rstat-lbl">Unique</span></div>`;
+  renderRefList();
+}
+
+function filterRefs(q){
+  const lq=q.toLowerCase();
+  filteredRefs=allRefs.filter(r=>r.ref.toLowerCase().includes(lq));
+  selectedRefIdx=null;
+  renderRefList();
+  renderFlow();
+}
+
+function selectRef(idx){
+  if(selectedRefIdx===idx){selectedRefIdx=null;}
+  else{selectedRefIdx=idx;selectedNodeId=null;document.getElementById('detail-panel').classList.remove('open');}
+  renderRefList();
+  renderFlow();
+}
+
+function renderRefList(){
+  const list=document.getElementById('ref-list');
+  const cntEl=document.getElementById('ref-panel-count');
+  if(!flowData){list.innerHTML='<div class="ref-empty">Upload a flow JSON<br>to explore DLP references</div>';cntEl.textContent='';return;}
+  cntEl.textContent=`${allRefs.length} unique`;
+  if(filteredRefs.length===0){list.innerHTML='<div class="ref-empty">No references match</div>';return;}
+  let h='';
+  filteredRefs.forEach((item,i)=>{
+    h+=`<div class="ref-item${selectedRefIdx===i?' active':''}" onclick="selectRef(${i})"><div class="ref-dot"></div><div class="ref-text">${esc(item.ref)}</div><span class="ref-cnt">${item.nodeIds.length}</span></div>`;
+  });
+  list.innerHTML=h;
+}
+
+// ──────────────────────────────────────────────────────────────────
+// Top bar
+// ──────────────────────────────────────────────────────────────────
+function updateTopBar(){
+  if(!flowData)return;
+  const name=flowData.dlp_name||flowData.title||flowData.rule_set_name||'Untitled Flow';
+  const id=flowData.dlp_id||flowData.rule_set_id||'';
+  document.getElementById('dlp-title').textContent=id?`${id} — ${name}`:name;
+
+  const vb=document.getElementById('dlp-version');
+  if(flowData.current_version){vb.textContent='v'+flowData.current_version;vb.style.display='';}else vb.style.display='none';
+
+  const sb=document.getElementById('dlp-status');
+  if(flowData.status){sb.textContent=flowData.status;sb.className='badge'+(flowData.status==='Active'?' active':flowData.status==='New'?' warning':'');sb.style.display='';}else sb.style.display='none';
+
+  const parts=[flowData.region,flowData.lob,flowData.reviewer?`Reviewer: ${flowData.reviewer}`:''].filter(Boolean);
+  const meta=document.getElementById('dlp-meta');
+  if(parts.length){meta.textContent=parts.join(' · ');meta.style.display='';}else meta.style.display='none';
+
+  document.getElementById('zoom-controls').style.display='flex';
+  document.getElementById('doc-refs-btn').style.display='';
+  document.getElementById('legend').style.display='';
+  document.getElementById('hint').style.display='';
+}
+
+// ──────────────────────────────────────────────────────────────────
+// Document info modal
+// ──────────────────────────────────────────────────────────────────
+document.getElementById('doc-refs-btn').onclick=function(){
+  if(!flowData)return;
+  const fields=[
+    ['DLP ID',flowData.dlp_id],
+    ['Title',flowData.dlp_name||flowData.title],
+    ['Version',flowData.current_version],
+    ['Status',flowData.status],
+    ['Effective Date',flowData.effective_date],
+    ['Created Date',flowData.created_date],
+    ['Region',flowData.region],
+    ['LOB',flowData.lob],
+    ['Reviewer',flowData.reviewer],
+    ['Source Document',flowData.source_doc_ref],
+    ['Data Model Ref',flowData.data_model_ref],
+  ];
+  let h='';
+  for(const[label,val]of fields){
+    if(!val)continue;
+    h+=`<div class="doc-row"><span class="dr-label">${esc(label)}</span><span class="dr-value">${esc(String(val))}</span></div>`;
+  }
+  // Audit trail
+  if(flowData.audit_trail&&flowData.audit_trail.length){
+    h+=`<div class="doc-row" style="margin-top:10px;border-top:1px solid #eee;padding-top:10px"><span class="dr-label">Audit Trail</span><span class="dr-value" style="font-size:11.5px;color:#666">`;
+    for(const e of flowData.audit_trail){
+      h+=`<div style="margin-bottom:4px"><b>${esc(e.action)}</b> by ${esc(e.user)} · ${esc((e.ts||'').replace('T',' ').slice(0,16))}${e.comment?` — ${esc(e.comment)}`:''}</div>`;
+    }
+    h+=`</span></div>`;
+  }
+  document.getElementById('doc-modal-body').innerHTML=h||'<span style="font-size:12px;color:#aaa">No metadata available</span>';
+  document.getElementById('doc-modal').classList.remove('hidden');
+};
+
+// ──────────────────────────────────────────────────────────────────
+// Load flow
+// ──────────────────────────────────────────────────────────────────
+function loadFlow(json){
+  let data;
+  try{data=typeof json==='string'?JSON.parse(json):json;}catch(e){alert('Invalid JSON: '+e.message);return;}
+
+  // Normalise dict-keyed nodes (extractor sandbox format)
+  if(data.nodes&&!Array.isArray(data.nodes))data.nodes=Object.values(data.nodes);
+
+  // Auto-layout if coordinates missing
+  if((data.nodes||[]).some(n=>n.x==null||n.y==null))autoLayout(data.nodes||[]);
+
+  flowData=data;
+  selectedNodeId=null;selectedRefIdx=null;
+
+  document.getElementById('empty-state').style.display='none';
+  document.getElementById('detail-panel').classList.remove('open');
+  buildRefIndex();
+  document.getElementById('ref-search').style.display='';
+  updateTopBar();
+  renderFlow();
+  setTimeout(fitView,60);
+  hideUpload();
+}
+
+// Simple BFS auto-layout for flows without x/y
+function autoLayout(nodes){
+  const nmap=new Map(nodes.map(n=>[n.id,n]));
+  const visited=new Set();
+  const queue=[];
+  const start=nodes.find(n=>n.type==='start')||nodes[0];
+  if(!start)return;
+  start.x=400;start.y=40;visited.add(start.id);queue.push(start);
+  let level=0;
+  while(queue.length){
+    const sz=queue.length;level++;
+    for(let i=0;i<sz;i++){
+      const n=queue.shift();
+      const nexts=[];
+      if(n.next)nexts.push(n.next);
+      if(n.outputs)nexts.push(...n.outputs.map(o=>o.target_node));
+      let xo=0;
+      for(const nid of nexts){const t=nmap.get(nid);if(t&&!visited.has(nid)){t.x=(n.x||400)+xo;t.y=level*160;visited.add(nid);queue.push(t);xo+=220;}}
+    }
+  }
+  let x=50,y=40;
+  for(const n of nodes){if(n.x==null){n.x=x;n.y=y;x+=220;if(x>1200){x=50;y+=160;}}}
+}
+
+// ──────────────────────────────────────────────────────────────────
+// Pan / Zoom
+// ──────────────────────────────────────────────────────────────────
+let zScale=1,panX=0,panY=0,isPanning=false,lastX=0,lastY=0,startX=0,startY=0,pinchDist=0;
+
+function applyTransform(){
+  document.getElementById('canvas-inner').style.transform=`translate(${panX}px,${panY}px) scale(${zScale})`;
+  document.getElementById('zdsp').textContent=Math.round(zScale*100)+'%';
+}
+function setZoom(nz,cx,cy){
+  nz=Math.max(0.04,Math.min(8,nz));
+  if(cx!=null){panX=cx-(cx-panX)*(nz/zScale);panY=cy-(cy-panY)*(nz/zScale);}
+  zScale=nz;applyTransform();
+}
+function fitView(){
+  const svg=document.getElementById('main-svg');
+  if(!svg._vw)return;
+  const wrap=document.getElementById('canvas-wrap');
+  const cW=wrap.clientWidth,cH=wrap.clientHeight;
+  zScale=Math.min(cW/svg._vw,cH/svg._vh)*0.88;
+  panX=(cW-svg._vw*zScale)/2;panY=(cH-svg._vh*zScale)/2;
+  applyTransform();
+}
+
+document.getElementById('btn-zi').onclick=()=>setZoom(zScale*1.2);
+document.getElementById('btn-zo').onclick=()=>setZoom(zScale/1.2);
+document.getElementById('btn-zf').onclick=fitView;
+
+const cvs=document.getElementById('canvas-wrap');
+cvs.addEventListener('wheel',e=>{
+  e.preventDefault();const r=cvs.getBoundingClientRect();
+  setZoom(zScale*(e.deltaY<0?1.12:1/1.12),e.clientX-r.left,e.clientY-r.top);
+},{passive:false});
+
+cvs.addEventListener('mousedown',e=>{
+  if(e.button!==0)return;
+  isPanning=true;hasDragged=false;
+  lastX=startX=e.clientX;lastY=startY=e.clientY;
+  cvs.classList.add('dragging');
+});
+window.addEventListener('mousemove',e=>{
+  if(!isPanning)return;
+  const dx=e.clientX-lastX,dy=e.clientY-lastY;
+  panX+=dx;panY+=dy;lastX=e.clientX;lastY=e.clientY;applyTransform();
+  if(Math.abs(e.clientX-startX)>4||Math.abs(e.clientY-startY)>4)hasDragged=true;
+});
+window.addEventListener('mouseup',e=>{
+  if(!isPanning)return;
+  isPanning=false;cvs.classList.remove('dragging');
+  if(!hasDragged&&e.target===cvs){selectedNodeId=null;document.getElementById('detail-panel').classList.remove('open');renderFlow();}
+});
+
+cvs.addEventListener('touchstart',e=>{
+  if(e.touches.length===1){isPanning=true;hasDragged=false;lastX=startX=e.touches[0].clientX;lastY=startY=e.touches[0].clientY;}
+  else if(e.touches.length===2){isPanning=false;pinchDist=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);}
+  e.preventDefault();
+},{passive:false});
+cvs.addEventListener('touchmove',e=>{
+  if(e.touches.length===1&&isPanning){panX+=e.touches[0].clientX-lastX;panY+=e.touches[0].clientY-lastY;lastX=e.touches[0].clientX;lastY=e.touches[0].clientY;applyTransform();if(Math.abs(e.touches[0].clientX-startX)>4)hasDragged=true;}
+  else if(e.touches.length===2){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);setZoom(zScale*d/pinchDist,(e.touches[0].clientX+e.touches[1].clientX)/2,(e.touches[0].clientY+e.touches[1].clientY)/2);pinchDist=d;}
+  e.preventDefault();
+},{passive:false});
+cvs.addEventListener('touchend',()=>{isPanning=false;});
+
+// ──────────────────────────────────────────────────────────────────
+// Upload overlay
+// ──────────────────────────────────────────────────────────────────
+function showUpload(){document.getElementById('upload-overlay').classList.remove('hidden');}
+function hideUpload(){document.getElementById('upload-overlay').classList.add('hidden');}
+function dzOver(e){e.preventDefault();document.getElementById('drop-zone').classList.add('drag-over');}
+function dzLeave(){document.getElementById('drop-zone').classList.remove('drag-over');}
+function dzDrop(e){e.preventDefault();dzLeave();const f=e.dataTransfer.files[0];if(f)readFile(f);}
+function onFileSelect(e){const f=e.target.files[0];if(f)readFile(f);}
+function readFile(f){const r=new FileReader();r.onload=ev=>loadFlow(ev.target.result);r.readAsText(f);}
+
+// ──────────────────────────────────────────────────────────────────
+// Sample: AUH12
+// ──────────────────────────────────────────────────────────────────
+function loadSample(){loadFlow(SAMPLE_AUH12);}
+
+const SAMPLE_AUH12 = {
+  "urn": "0003",
+  "dlp_id": "DIN-01-200-115",
+  "dlp_name": "Authorization Hold Resolution [AUH12]",
+  "title": "Authorization Hold Resolution [AUH12]",
+  "current_version": "1.0",
+  "status": "Active",
+  "reviewer": "Mehul Kamath",
+  "effective_date": "2026-01-15",
+  "created_date": "2025-11-01",
+  "region": "All Markets",
+  "lob": "Multi (Commercial, Medicare, Medicaid)",
+  "data_model_ref": "AUH12_Data_Model.html",
+  "source_doc_ref": "DIN-01-200-115.pdf",
+  "preexisted_in_kb": true,
+  "has_multiple_versions": false,
+  "versions": [{ "version": "1.0", "effective_date": "2026-01-15", "policy_status": "Active", "preview_link": "#", "reviewer_comments": "Initial publication.", "selected_for_compare": true, "total_nodes": 20 }],
+  "summary": { "total_rules": 18, "accepted": 18, "edited": 0, "rejected": 0, "pending": 0, "action_nodes": 10, "decision_nodes": 7 },
+  "audit_trail": [
+    { "ts": "2025-11-01T09:00:00Z", "user": "system", "action": "Created", "comment": "Initial parse of DIN 01-200-115 v1.0." },
+    { "ts": "2026-01-15T10:00:00Z", "user": "Mehul Kamath", "action": "Saved to KB", "comment": "v1.0 marked Active." }
+  ],
+  "nodes": [
+    { "id": "start", "type": "start", "label": "Receive AUH12 hold claim", "description": "Claim arrives with AUH12 hold — Authorization Not Found.", "x": 320, "y": 20, "next": "cigna_check", "review_state": "accepted" },
+    { "id": "cigna_check", "type": "decision", "label": "Is this a Cigna-priced claim?", "description": "Check claim's info_codes for Cigna pricing flags: CGD01, CGI03, or CI482. Any of these flags short-circuits the AUH12 authorization workflow.", "x": 320, "y": 160, "inputs": [{ "variable": "info_codes", "data_model_variable": "Claim.info_codes", "data_model_source": "Tapestry — Claim header" }], "validation": "'Yes' if any(c in (info_codes or []) for c in ('CGD01', 'CGI03', 'CI482')) else 'No'", "outputs": [{ "condition": "Yes", "target_node": "action_route_cigna", "label": "Cigna flag — short-circuit" }, { "condition": "No", "target_node": "tpmg_check", "label": "No Cigna flag" }], "rule_ref": "DLP §4 Step 1 — Cigna Pricing Short-Circuit", "review_state": "accepted" },
+    { "id": "action_route_cigna", "type": "action", "label": "Route — Cigna Pricing Pool", "description": "Cigna pricing flag detected. Authorization rules are waived. Route to Cigna pricing pool.", "x": 80, "y": 300, "action": { "tool": "route_or_deny", "args": { "action": "route", "code": "Cigna pricing pool" } }, "next": "end_routed_cigna", "rule_ref": "DLP §4 Step 1 — Cigna Pricing Short-Circuit", "review_state": "accepted" },
+    { "id": "end_routed_cigna", "type": "end", "label": "Routed — Cigna Pricing Pool", "description": "AUH12 hold cleared. Claim routed to Cigna pricing pool.", "x": 80, "y": 420, "end_kind": "route", "review_state": "accepted" },
+    { "id": "tpmg_check", "type": "decision", "label": "Is this a TPMG referral claim?", "description": "Check whether claim originates from NCAL region with claim trait CLI18 (TPMG referral marker).", "x": 320, "y": 300, "inputs": [{ "variable": "region", "data_model_variable": "Claim.region", "data_model_source": "Tapestry — Claim header" }, { "variable": "claim_trait", "data_model_variable": "Claim.claim_trait", "data_model_source": "Tapestry — Claim header" }], "validation": "'Yes' if (region == 'NCAL' and claim_trait == 'CLI18') else 'No'", "outputs": [{ "condition": "Yes", "target_node": "action_route_tpmg", "label": "TPMG referral — route" }, { "condition": "No", "target_node": "override_codes_check", "label": "Not TPMG" }], "rule_ref": "DLP §4 Step 2 — TPMG Referral Routing", "review_state": "accepted" },
+    { "id": "action_route_tpmg", "type": "action", "label": "Route — TPMG Referrals Operations", "description": "NCAL CLI18 claim. Route to TPMG Referrals Operations team.", "x": 560, "y": 440, "action": { "tool": "route_or_deny", "args": { "action": "route", "code": "TPMG Referrals Ops" } }, "next": "end_routed_tpmg", "rule_ref": "DLP §4 Step 2 — TPMG Referral Routing", "review_state": "accepted" },
+    { "id": "end_routed_tpmg", "type": "end", "label": "Routed — TPMG Referrals Ops", "description": "Claim routed to TPMG Referrals Operations team.", "x": 560, "y": 560, "end_kind": "route", "review_state": "accepted" },
+    { "id": "override_codes_check", "type": "decision", "label": "Does an ER or surprise-billing override apply?", "description": "Check for ER revenue codes (450–459) or No Surprise Act / state balance-billing info codes. Authorization may NEVER be enforced on ER services or NSA-protected claims.", "x": 320, "y": 440, "inputs": [{ "variable": "line_rev_code", "data_model_variable": "Claim.line_rev_code", "data_model_source": "Tapestry — Claim service lines" }, { "variable": "info_codes", "data_model_variable": "Claim.info_codes", "data_model_source": "Tapestry — Claim header" }], "validation": "'Yes' if ER_or_NSA else 'No'", "outputs": [{ "condition": "Yes", "target_node": "action_override_er", "label": "ER / NSA — waive auth" }, { "condition": "No", "target_node": "action_lookup_auths", "label": "No override" }], "rule_ref": "DLP §9 — Watch-outs: ER and NSA Override", "review_state": "accepted" },
+    { "id": "action_override_er", "type": "action", "label": "Override — ER / NSA Auth Waiver", "description": "ER or NSA indicator detected. Authorization requirement waived.", "x": 80, "y": 580, "action": { "tool": "route_or_deny", "args": { "action": "override", "code": "ER-NSA-OVERRIDE" } }, "next": "end_override_er", "rule_ref": "DLP §9 — Watch-outs: ER and NSA Override", "review_state": "accepted" },
+    { "id": "end_override_er", "type": "end", "label": "Overridden — ER / NSA", "description": "AUH12 hold overridden. Authorization waived for ER or NSA-protected service.", "x": 80, "y": 700, "end_kind": "handoff", "review_state": "accepted" },
+    { "id": "action_lookup_auths", "type": "action", "label": "Look up member authorizations", "description": "Query Tapestry Authorizations for all prior authorizations on file for this member.", "x": 320, "y": 580, "action": { "tool": "lookup_member_auths", "args": {} }, "next": "match_auth", "rule_ref": "DLP §5 — Authorization Lookup", "review_state": "accepted" },
+    { "id": "match_auth", "type": "decision", "label": "Does a valid authorization match this claim?", "description": "Apply AUH12 link rules: DOS within auth window, vendor match, counters > 0.", "x": 320, "y": 720, "inputs": [{ "variable": "dos_from", "data_model_variable": "Claim.dos_from", "data_model_source": "Tapestry — Claim" }, { "variable": "vendor_id", "data_model_variable": "Claim.vendor_id", "data_model_source": "Tapestry — Claim" }, { "variable": "auths.count", "data_model_variable": "Authorization.count", "data_model_source": "Tapestry — Authorizations" }], "validation": "'Yes' if matched_auth_id else 'No'", "outputs": [{ "condition": "Yes", "target_node": "action_link_referral", "label": "Auth found — link" }, { "condition": "No", "target_node": "exception_check", "label": "No match — check exceptions" }], "rule_ref": "DLP §6 — Authorization Link Rules", "review_state": "accepted" },
+    { "id": "action_link_referral", "type": "action", "label": "Link authorization to claim", "description": "Valid authorization found. Link to claim, decrement counter, clear AUH12 hold.", "x": 80, "y": 860, "action": { "tool": "link_referral", "args": {} }, "next": "end_linked", "rule_ref": "DLP §6 — Authorization Link Rules", "review_state": "accepted" },
+    { "id": "end_linked", "type": "end", "label": "Linked — Authorization Found", "description": "AUH12 hold cleared. Valid authorization linked.", "x": 80, "y": 980, "end_kind": "pay", "review_state": "accepted" },
+    { "id": "exception_check", "type": "decision", "label": "Is the vendor on the Auth Exception List?", "description": "Query the regional Auth Exception List for this vendor and region.", "x": 320, "y": 860, "inputs": [{ "variable": "vendor_name", "data_model_variable": "Claim.vendor_name", "data_model_source": "Tapestry — Claim" }, { "variable": "region", "data_model_variable": "Claim.region", "data_model_source": "Tapestry — Claim" }], "validation": "'Yes' if exception_match else 'No'", "outputs": [{ "condition": "Yes", "target_node": "action_override_exception", "label": "On exception list" }, { "condition": "No", "target_node": "cr_check", "label": "Not on list" }], "rule_ref": "DLP §7 — Auth Exception List Override", "review_state": "accepted" },
+    { "id": "action_override_exception", "type": "action", "label": "Override — Auth Exception List", "description": "Vendor on Auth Exception List. Authorization waived. Clear AUH12 hold.", "x": 560, "y": 1000, "action": { "tool": "route_or_deny", "args": { "action": "override", "code": "AUTH-EXCEPTION" } }, "next": "end_override_exception", "rule_ref": "DLP §7 — Auth Exception List Override", "review_state": "accepted" },
+    { "id": "end_override_exception", "type": "end", "label": "Overridden — Auth Exception", "description": "AUH12 hold cleared per Auth Exception List.", "x": 560, "y": 1120, "end_kind": "handoff", "review_state": "accepted" },
+    { "id": "cr_check", "type": "decision", "label": "Does the claim require Clinical Review?", "description": "Check whether claim requires Clinical Review before denial. Triggers: UB-04 form, or info codes CLP78/CLP97.", "x": 320, "y": 1000, "inputs": [{ "variable": "claim_form", "data_model_variable": "Claim.claim_form", "data_model_source": "Tapestry — Claim header" }, { "variable": "info_codes", "data_model_variable": "Claim.info_codes", "data_model_source": "Tapestry — Claim header" }], "validation": "'Yes' if (claim_form == 'UB-04' or any(c in (info_codes or []) for c in ('CLP78', 'CLP97'))) else 'No'", "outputs": [{ "condition": "Yes", "target_node": "action_route_cr", "label": "Clinical review required" }, { "condition": "No", "target_node": "contracted_check", "label": "Proceed to denial" }], "rule_ref": "DLP §8 — Clinical Review Routing", "review_state": "accepted" },
+    { "id": "action_route_cr", "type": "action", "label": "Route — Clinical Review", "description": "Route to Clinical Review team. AUH12 hold remains pending CR determination.", "x": 80, "y": 1140, "action": { "tool": "route_or_deny", "args": { "action": "route", "code": "CLINICAL-REVIEW" } }, "next": "end_routed_cr", "rule_ref": "DLP §8 — Clinical Review Routing", "review_state": "accepted" },
+    { "id": "end_routed_cr", "type": "end", "label": "Routed — Clinical Review", "description": "Claim routed to Clinical Review team.", "x": 80, "y": 1260, "end_kind": "route", "review_state": "accepted" },
+    { "id": "contracted_check", "type": "decision", "label": "Is the provider contracted with KP?", "description": "Check provider contracted status. Determines denial code: AUD02 (contracted) or AUD01 (non-contracted).", "x": 320, "y": 1140, "inputs": [{ "variable": "provider.contracted_status", "data_model_variable": "Provider.contracted_status", "data_model_source": "Provider Master" }, { "variable": "claim.lob", "data_model_variable": "Claim.lob", "data_model_source": "Tapestry — Claim header" }], "validation": "'Yes' if provider_contracted_status == 'Contracted' else 'No'", "outputs": [{ "condition": "Yes", "target_node": "action_deny_contracted", "label": "Contracted — AUD02" }, { "condition": "No", "target_node": "action_deny_oon", "label": "Non-contracted — AUD01" }], "rule_ref": "DLP §9 — Deny Matrix: AUD01 / AUD02", "review_state": "accepted" },
+    { "id": "action_deny_contracted", "type": "action", "label": "Deny — AUD02 (Contracted Provider)", "description": "No auth, no exception. Provider is contracted. Apply AUD02: Authorization required — provider responsibility.", "x": 560, "y": 1280, "action": { "tool": "route_or_deny", "args": { "action": "deny", "code": "AUD02" } }, "next": "end_denied_contracted", "rule_ref": "DLP §9 — Deny Matrix: AUD02", "review_state": "accepted" },
+    { "id": "end_denied_contracted", "type": "end", "label": "Denied — AUD02", "description": "AUD02 denial applied. Contracted provider responsible for prior authorization.", "x": 560, "y": 1400, "end_kind": "deny", "review_state": "accepted" },
+    { "id": "action_deny_oon", "type": "action", "label": "Deny — AUD01 (Non-Contracted Provider)", "description": "No auth, no exception. Provider is non-contracted. Apply AUD01: Authorization required — non-contracted provider.", "x": 320, "y": 1280, "action": { "tool": "route_or_deny", "args": { "action": "deny", "code": "AUD01" } }, "next": "end_denied_oon", "rule_ref": "DLP §9 — Deny Matrix: AUD01", "review_state": "accepted" },
+    { "id": "end_denied_oon", "type": "end", "label": "Denied — AUD01", "description": "AUD01 denial applied. Non-contracted provider — claim denied in full.", "x": 320, "y": 1400, "end_kind": "deny", "review_state": "accepted" }
+  ]
+};
+
+// ──────────────────────────────────────────────────────────────────
+// Init
+// ──────────────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', showUpload);
+</script>
+</body>
+</html>

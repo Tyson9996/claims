@@ -1,0 +1,42 @@
+# ── Python ────────────────────────────────────────────────
+backend/.venv/
+**/__pycache__/
+*.pyc
+*.pyo
+
+# ── Node / Vite ───────────────────────────────────────────
+frontend/node_modules/
+frontend/dist/
+*.log
+
+# ── Secrets — NEVER commit ────────────────────────────────
+.env
+backend/.env
+*.key
+working_env.txt
+
+# ── Scratch / backups ─────────────────────────────────────
+*.bak
+_*.py
+.pytest_cache/
+
+# ── OS / editor ───────────────────────────────────────────
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local claim and reference datasets
+/Mockdata/
+/backend/agent/claim_reviews.json
+/backend/agent/datafile1_claims.json
+/backend/agent/dlp_excerpts_prp10.json
+/backend/agent/uploaded_dlps/
+/cdid_sandbox/cdids/
+/cdid_sandbox/sample_claims.json
+/feeschedule_sandbox/sample_claim.json
+/dme26b/
+/rvu26b/
+*.pdf
+*.xls
+*.xlsx

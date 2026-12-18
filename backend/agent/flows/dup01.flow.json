@@ -1,0 +1,206 @@
+{
+  "urn": "0003",
+  "dlp_id": "DIN-01-300-201",
+  "dlp_name": "Duplicate Claims [DUP01]",
+  "title": "Duplicate Claims — Hold Resolution [DUP01]",
+  "current_version": "1.0",
+  "status": "Active",
+  "reviewer": "Mehul Kamath",
+  "effective_date": "2026-01-15",
+  "created_date": "2025-11-01",
+  "region": "All Markets",
+  "lob": "Multi (Commercial, Medicare, Medicaid)",
+  "data_model_ref": "DUP01_Data_Model.html",
+  "source_doc_ref": "DUP01.pdf",
+  "preexisted_in_kb": true,
+  "has_multiple_versions": false,
+
+  "versions": [
+    {
+      "version": "1.0",
+      "effective_date": "2026-01-15",
+      "policy_status": "Active",
+      "preview_link": "#",
+      "reviewer_comments": "Initial publication. Covers exact duplicate detection, split-bill allowance, corrected-claim routing, and unclassified duplicate routing.",
+      "selected_for_compare": true,
+      "total_nodes": 11
+    }
+  ],
+
+  "summary": {
+    "total_rules": 11,
+    "accepted": 11,
+    "edited": 0,
+    "rejected": 0,
+    "action_nodes": 5,
+    "decision_nodes": 3
+  },
+
+  "audit_trail": [
+    {
+      "ts": "2025-11-01T09:00:00Z",
+      "user": "system",
+      "action": "Created",
+      "comment": "Initial parse of DIN 01-300-201 v1.0."
+    },
+    {
+      "ts": "2026-01-15T10:00:00Z",
+      "user": "Mehul Kamath",
+      "action": "Saved to KB",
+      "comment": "v1.0 marked Active."
+    }
+  ],
+
+  "nodes": [
+    {
+      "id": "start",
+      "type": "start",
+      "label": "Receive DUP01 hold claim",
+      "description": "Claim arrives pended with hold code DUP01 — Tapestry flagged a potential duplicate match. The examiner must determine whether the claim is an exact duplicate, a split-bill, a corrected resubmission, or requires manual review.",
+      "x": 320, "y": 20,
+      "next": "decision_exact_dup_check",
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "decision_exact_dup_check",
+      "type": "decision",
+      "label": "Is claim an exact duplicate?",
+      "description": "Compare claim against all previously adjudicated claims for the same member/vendor combination. Exact match requires: identical member_id, vendor_id, DOS, CPT code, and billed amount. DUP-EXACT flag in info_codes confirms system-level detection.",
+      "x": 320, "y": 140,
+      "inputs": [
+        { "variable": "info_codes",  "data_model_variable": "Claim.info_codes",  "data_model_source": "Tapestry — Claim header" },
+        { "variable": "member_id",   "data_model_variable": "Claim.member_id",   "data_model_source": "Tapestry — Claim header" },
+        { "variable": "vendor_id",   "data_model_variable": "Claim.vendor_id",   "data_model_source": "Tapestry — Claim header" }
+      ],
+      "validation": "'Yes' if 'DUP-EXACT' in info_codes else 'No'",
+      "outputs": [
+        { "condition": "Yes", "target_node": "action_deny_exact_dup", "label": "Yes — Exact Duplicate" },
+        { "condition": "No",  "target_node": "decision_split_bill_check", "label": "No — Not Exact" }
+      ],
+      "rule_ref": "DLP §3 — Exact Duplicate Detection",
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "action_deny_exact_dup",
+      "type": "action",
+      "label": "Deny — Exact Duplicate (DUP01)",
+      "description": "Apply denial code DUP01. The claim is an exact duplicate of a previously adjudicated claim. The provider receives an EOB citing duplicate submission. No payment is made. Provider may appeal within 180 days with proof of separate service.",
+      "x": 120, "y": 260,
+      "action": { "tool": "apply_denial", "args": { "denial_code": "DUP01", "reason": "Exact duplicate of previously adjudicated claim" } },
+      "next": "end_denied_dup01",
+      "rule_ref": "DLP §7 — Deny Matrix: Duplicate",
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "end_denied_dup01",
+      "type": "end",
+      "label": "Claim Denied — DUP01",
+      "description": "Hold resolved via denial. Exact duplicate confirmed; claim closed with denial code DUP01.",
+      "x": 120, "y": 360,
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "decision_split_bill_check",
+      "type": "decision",
+      "label": "Is claim a permissible split bill?",
+      "description": "Split billing is allowed when a single encounter generates multiple claims covering non-overlapping service lines (different CPT codes, different dates, or different rendering providers). DUP-SPLIT flag confirms valid split-billing pattern.",
+      "x": 320, "y": 260,
+      "inputs": [
+        { "variable": "info_codes", "data_model_variable": "Claim.info_codes", "data_model_source": "Tapestry — Claim header" },
+        { "variable": "line_cpt",   "data_model_variable": "Claim.line_cpt",   "data_model_source": "Tapestry — Service Line" }
+      ],
+      "validation": "'Yes' if 'DUP-SPLIT' in info_codes else 'No'",
+      "outputs": [
+        { "condition": "Yes", "target_node": "action_link_split_bill", "label": "Yes — Permissible Split" },
+        { "condition": "No",  "target_node": "decision_corrected_claim_check", "label": "No" }
+      ],
+      "rule_ref": "DLP §5 — Split-Bill Allowance",
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "action_link_split_bill",
+      "type": "action",
+      "label": "Link — Split-Bill Approved",
+      "description": "Link the claim as a valid split-bill continuation of the originating encounter. Remove DUP01 hold. Proceed to pricing and adjudication. Cross-reference the parent claim in the audit trail.",
+      "x": 520, "y": 380,
+      "action": { "tool": "link_claim", "args": { "reason": "Valid split-bill — separate non-overlapping service lines" } },
+      "next": "end_linked_split_bill",
+      "rule_ref": "DLP §5 — Split-Bill Allowance",
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "end_linked_split_bill",
+      "type": "end",
+      "label": "Claim Linked — Split Bill",
+      "description": "DUP01 hold cleared. Claim approved as valid split-bill, proceeding to adjudication.",
+      "x": 520, "y": 480,
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "decision_corrected_claim_check",
+      "type": "decision",
+      "label": "Is this a corrected resubmission?",
+      "description": "A corrected claim replaces a previously submitted claim with material changes (corrected diagnosis codes, revised CPT, corrected member info). DUP-COR flag or frequency code 7 in the claim header indicates a corrected resubmission.",
+      "x": 320, "y": 380,
+      "inputs": [
+        { "variable": "info_codes", "data_model_variable": "Claim.info_codes", "data_model_source": "Tapestry — Claim header" }
+      ],
+      "validation": "'Yes' if 'DUP-COR' in info_codes else 'No'",
+      "outputs": [
+        { "condition": "Yes", "target_node": "action_route_correction_review", "label": "Yes — Corrected Claim" },
+        { "condition": "No",  "target_node": "action_route_manual_review",     "label": "No — Unknown Dup Type" }
+      ],
+      "rule_ref": "DLP §6 — Corrected Claims",
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "action_route_correction_review",
+      "type": "action",
+      "label": "Route — Corrected Claim Review",
+      "description": "Route to the Corrected Claims specialist queue. The examiner will void the original claim, adjudicate the corrected version, and reconcile any prior payment differences. Turnaround: 5 business days.",
+      "x": 200, "y": 500,
+      "action": { "tool": "route_claim", "args": { "queue": "CORRECTED_CLAIMS", "reason": "Corrected resubmission — void original and re-adjudicate" } },
+      "next": "end_routed_correction",
+      "rule_ref": "DLP §6 — Corrected Claims",
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "end_routed_correction",
+      "type": "end",
+      "label": "Routed — Corrected Claims Queue",
+      "description": "Claim routed to Corrected Claims specialist. Original claim will be voided and corrected version adjudicated.",
+      "x": 200, "y": 600,
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "action_route_manual_review",
+      "type": "action",
+      "label": "Route — Manual Duplicate Review",
+      "description": "Duplicate pattern cannot be auto-classified. Route to senior examiner for manual duplicate review. Examiner will compare service documentation between the original and submitted claim to determine whether payment is appropriate.",
+      "x": 440, "y": 500,
+      "action": { "tool": "route_claim", "args": { "queue": "MANUAL_DUP_REVIEW", "reason": "Unclassified duplicate — senior examiner required" } },
+      "next": "end_routed_examiner",
+      "rule_ref": "DLP §8 — Unclassified Duplicates",
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "end_routed_examiner",
+      "type": "end",
+      "label": "Routed — Manual Review",
+      "description": "Claim routed to senior examiner. Duplicate classification pending manual review.",
+      "x": 440, "y": 600,
+      "review_state": "accepted"
+    }
+  ]
+}

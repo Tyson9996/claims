@@ -1,0 +1,1260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KP Claims Advisor — Agent Architecture</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --kp-purple:#460073;--kp-purple-light:#6a0ca8;--kp-purple-bg:#f3eaf9;
+  --green:#0f7b3a;--green-light:#e8f5ed;
+  --blue:#003087;--blue-light:#e6edf8;
+  --orange:#b85c00;--orange-light:#fdf0e6;
+  --teal:#1a7a8a;--teal-light:#e6f4f6;
+  --gray-dark:#3c3c3c;--gray-mid:#6b6b6b;--gray-light:#f5f5f5;
+  --white:#ffffff;--border:#e0e0e0;
+  --shadow:0 2px 12px rgba(0,0,0,0.10);--shadow-lg:0 6px 28px rgba(0,0,0,0.16);
+  --radius:8px;--radius-lg:14px;
+  --font:'Segoe UI',system-ui,-apple-system,sans-serif;
+}
+html{scroll-behavior:smooth}
+body{font-family:var(--font);background:var(--gray-light);color:var(--gray-dark);line-height:1.6}
+
+/* NAV */
+nav{position:sticky;top:0;z-index:100;background:var(--kp-purple);box-shadow:0 2px 8px rgba(0,0,0,0.25)}
+.nav-inner{max-width:1400px;margin:0 auto;display:flex;align-items:center;gap:4px;padding:0 24px;overflow-x:auto;scrollbar-width:none}
+.nav-inner::-webkit-scrollbar{display:none}
+.nav-logo{color:#fff;font-weight:700;font-size:13px;white-space:nowrap;padding:14px 0;margin-right:16px;opacity:.9}
+.nav-link{color:rgba(255,255,255,0.78);text-decoration:none;font-size:12.5px;padding:14px 12px;white-space:nowrap;transition:color .2s,background .2s;border-bottom:2px solid transparent;display:block}
+.nav-link:hover{color:#fff;background:rgba(255,255,255,0.08);border-bottom-color:rgba(255,255,255,0.4)}
+
+/* HERO */
+.hero{background:linear-gradient(135deg,var(--kp-purple) 0%,#2d0050 60%,#1a0030 100%);color:#fff;padding:64px 24px 56px;text-align:center}
+.hero-badge{display:inline-block;background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);color:#fff;font-size:11px;font-weight:700;letter-spacing:2px;padding:4px 14px;border-radius:20px;margin-bottom:20px;text-transform:uppercase}
+.hero h1{font-size:clamp(26px,4vw,44px);font-weight:800;letter-spacing:-0.5px;margin-bottom:12px}
+.hero-sub{font-size:17px;opacity:.8;margin-bottom:28px}
+.hero-chips{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
+.chip{background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.22);border-radius:20px;padding:6px 18px;font-size:13px;color:rgba(255,255,255,.9)}
+.chip strong{color:#fff}
+
+/* MAIN */
+main{max-width:1400px;margin:0 auto;padding:40px 24px 80px}
+section{margin-bottom:60px}
+.section-title{font-size:22px;font-weight:700;color:var(--kp-purple);margin-bottom:6px;display:flex;align-items:center;gap:10px}
+.section-title::after{content:'';flex:1;height:2px;background:linear-gradient(90deg,var(--kp-purple-light),transparent)}
+.section-sub{color:var(--gray-mid);font-size:14px;margin-bottom:24px}
+
+/* STAGE CARDS */
+.stage-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+@media(max-width:900px){.stage-grid{grid-template-columns:1fr}}
+.stage-card{background:#fff;border-radius:var(--radius-lg);box-shadow:var(--shadow);padding:28px 30px;border-top:4px solid}
+.stage-card.s1{border-top-color:var(--kp-purple)}
+.stage-card.s2{border-top-color:var(--green)}
+.stage-card h3{font-size:17px;font-weight:700;margin-bottom:4px}
+.stage-card .stage-num{display:inline-block;font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;padding:2px 10px;border-radius:10px;margin-bottom:12px}
+.s1 .stage-num{background:var(--kp-purple-bg);color:var(--kp-purple)}
+.s2 .stage-num{background:var(--green-light);color:var(--green)}
+.stage-card .label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--gray-mid);margin:14px 0 6px}
+.stage-card p,.stage-card li{font-size:13.5px;color:var(--gray-dark)}
+.stage-card ul{list-style:none;display:flex;flex-wrap:wrap;gap:6px;margin:0}
+.stage-card ul li{background:var(--gray-light);border-radius:4px;padding:3px 10px;font-size:12.5px;font-weight:500}
+.s1 ul li{background:var(--kp-purple-bg);color:var(--kp-purple)}
+.s2 ul li{background:var(--green-light);color:var(--green)}
+.output-box{background:var(--gray-light);border-radius:6px;padding:10px 14px;font-size:13px;margin-top:8px;border-left:3px solid var(--border)}
+.s1 .output-box{border-left-color:var(--kp-purple)}
+.s2 .output-box{border-left-color:var(--green)}
+
+/* ARCH DIAGRAM */
+.arch-wrap{background:#fff;border-radius:var(--radius-lg);box-shadow:var(--shadow);padding:32px;overflow-x:auto}
+.arch-svg-container{min-width:900px}
+
+/* SWIM LANE */
+.tabs{display:flex;gap:0;border-bottom:2px solid var(--border);margin-bottom:0}
+.tab-btn{padding:11px 28px;font-size:14px;font-weight:600;background:none;border:none;cursor:pointer;color:var(--gray-mid);border-bottom:2px solid transparent;margin-bottom:-2px;transition:.2s}
+.tab-btn.active{color:var(--kp-purple);border-bottom-color:var(--kp-purple)}
+.tab-btn:hover{color:var(--kp-purple)}
+.tab-panel{display:none;background:#fff;border-radius:0 var(--radius-lg) var(--radius-lg) var(--radius-lg);box-shadow:var(--shadow);padding:32px;overflow-x:auto}
+.tab-panel.active{display:block}
+.swim-container{min-width:960px}
+.swim-lane{display:grid;align-items:center;border-bottom:1px solid #eee;min-height:72px}
+.swim-lane:last-child{border-bottom:none}
+.lane-label{font-size:11.5px;font-weight:700;color:var(--gray-mid);text-transform:uppercase;letter-spacing:.8px;padding:8px 14px 8px 0;white-space:nowrap;background:var(--gray-light);border-right:2px solid var(--border);display:flex;align-items:center;justify-content:flex-end;min-height:72px}
+.lane-content{padding:8px 16px;display:flex;align-items:center;gap:0;flex-wrap:nowrap;min-height:72px;position:relative}
+
+/* swim lane items */
+.sw-box{background:var(--kp-purple-bg);border:1.5px solid var(--kp-purple);color:var(--kp-purple);border-radius:6px;padding:6px 13px;font-size:12px;font-weight:600;white-space:nowrap;position:relative;z-index:1}
+.sw-box.green{background:var(--green-light);border-color:var(--green);color:var(--green)}
+.sw-box.teal{background:var(--teal-light);border-color:var(--teal);color:var(--teal)}
+.sw-box.orange{background:var(--orange-light);border-color:var(--orange);color:var(--orange)}
+.sw-box.blue{background:var(--blue-light);border-color:var(--blue);color:var(--blue)}
+.sw-box.gray{background:#eee;border-color:#bbb;color:var(--gray-dark)}
+.sw-box.diamond{transform:rotate(45deg);border-radius:3px;padding:6px 6px;margin:0 16px}
+.sw-box.diamond span{display:block;transform:rotate(-45deg);font-size:11px;white-space:nowrap}
+.sw-arr{display:flex;align-items:center;color:#aaa;font-size:18px;padding:0 4px;position:relative}
+.sw-arr::after{content:'';display:block;width:32px;height:2px;background:#bbb;position:relative}
+.sw-arr-head{width:0;height:0;border-top:5px solid transparent;border-bottom:5px solid transparent;border-left:7px solid #bbb}
+
+/* animated dot */
+.flow-path{position:relative;display:flex;align-items:center}
+.flow-line{height:2px;background:#ddd;position:relative;overflow:hidden;min-width:28px;flex:1}
+.flow-line .dot{position:absolute;top:50%;transform:translateY(-50%);width:6px;height:6px;border-radius:50%;background:var(--kp-purple);animation:flowdot 1.8s linear infinite;opacity:.8}
+.flow-line.green .dot{background:var(--green)}
+.flow-line.orange .dot{background:var(--orange)}
+.flow-line.teal .dot{background:var(--teal)}
+@keyframes flowdot{0%{left:-6px;opacity:0}10%{opacity:.8}90%{opacity:.8}100%{left:100%;opacity:0}}
+.arr-head{width:0;height:0;border-top:5px solid transparent;border-bottom:5px solid transparent;border-left:7px solid #ddd}
+.arr-head.purple{border-left-color:var(--kp-purple)}
+.arr-head.green{border-left-color:var(--green)}
+.arr-head.orange{border-left-color:var(--orange)}
+.arr-head.teal{border-left-color:var(--teal)}
+
+/* AGENT CARDS */
+.agent-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:18px}
+@media(max-width:1200px){.agent-grid{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:800px){.agent-grid{grid-template-columns:repeat(2,1fr)}}
+.agent-card{background:#fff;border-radius:var(--radius-lg);box-shadow:var(--shadow);padding:20px 18px;cursor:pointer;transition:box-shadow .2s,transform .2s;border-top:4px solid var(--kp-purple);position:relative;overflow:hidden}
+.agent-card:hover{box-shadow:var(--shadow-lg);transform:translateY(-3px)}
+.agent-card.stage1{border-top-color:var(--kp-purple)}
+.agent-card.stage2{border-top-color:var(--green)}
+.agent-card.orchestrator{border-top-color:var(--teal)}
+.agent-card.escalation{border-top-color:var(--orange)}
+.agent-card.shared{border-top-color:var(--blue)}
+.agent-num{font-size:11px;font-weight:700;color:#aaa;margin-bottom:6px}
+.agent-name{font-size:14.5px;font-weight:700;color:var(--gray-dark);margin-bottom:8px;line-height:1.3}
+.agent-stage-badge{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;padding:2px 8px;border-radius:10px;margin-bottom:8px}
+.badge-s1{background:var(--kp-purple-bg);color:var(--kp-purple)}
+.badge-s2{background:var(--green-light);color:var(--green)}
+.badge-orch{background:var(--teal-light);color:var(--teal)}
+.badge-esc{background:var(--orange-light);color:var(--orange)}
+.badge-both{background:var(--blue-light);color:var(--blue)}
+.agent-role{font-size:12.5px;color:var(--gray-mid);margin-bottom:10px;line-height:1.4}
+.agent-trigger{font-size:11px;color:var(--gray-mid);background:var(--gray-light);border-radius:5px;padding:5px 9px;line-height:1.4}
+.agent-trigger strong{color:var(--gray-dark)}
+.card-click-hint{position:absolute;bottom:8px;right:10px;font-size:10px;color:#bbb;font-style:italic}
+
+/* MODAL */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:1000;align-items:center;justify-content:center;padding:20px}
+.modal-overlay.open{display:flex}
+.modal{background:#fff;border-radius:var(--radius-lg);max-width:700px;width:100%;max-height:90vh;overflow-y:auto;box-shadow:var(--shadow-lg)}
+.modal-header{padding:24px 28px 16px;border-bottom:1px solid var(--border);display:flex;align-items:flex-start;justify-content:space-between;gap:12px;position:sticky;top:0;background:#fff;z-index:1;border-radius:var(--radius-lg) var(--radius-lg) 0 0}
+.modal-header h2{font-size:19px;font-weight:700;color:var(--gray-dark)}
+.modal-close{background:none;border:none;font-size:22px;cursor:pointer;color:var(--gray-mid);line-height:1;padding:2px 6px;border-radius:4px;transition:background .2s}
+.modal-close:hover{background:var(--gray-light)}
+.modal-body{padding:24px 28px 28px}
+.modal-badge{display:inline-block;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:3px 12px;border-radius:10px;margin-bottom:16px}
+.modal-section{margin-bottom:18px}
+.modal-section h4{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--gray-mid);margin-bottom:8px}
+.modal-section p,.modal-section li{font-size:13.5px;color:var(--gray-dark);line-height:1.6}
+.modal-section ul{padding-left:16px}
+.modal-section ul li{margin-bottom:4px}
+.llm-indicator{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;padding:4px 12px;border-radius:6px;margin-bottom:16px}
+.llm-yes{background:#fff8e1;color:#b45000;border:1px solid #f0c060}
+.llm-no{background:#e8f5ed;color:var(--green);border:1px solid #a0d4b4}
+.endpoint-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.endpoint-pill{font-size:11.5px;font-family:'Courier New',monospace;background:var(--gray-light);border:1px solid #ddd;border-radius:4px;padding:3px 9px;color:var(--blue)}
+
+/* LLM CHAIN */
+.llm-chain{background:#fff;border-radius:var(--radius-lg);box-shadow:var(--shadow);padding:32px}
+.chain-visual{display:flex;align-items:center;justify-content:center;gap:0;flex-wrap:wrap;margin-bottom:36px}
+.chain-node{text-align:center;padding:20px 28px;border-radius:var(--radius-lg);min-width:180px}
+.chain-node.azure{background:linear-gradient(135deg,#0078d4,#00509e);color:#fff}
+.chain-node.anthropic{background:linear-gradient(135deg,var(--orange),#7a3c00);color:#fff}
+.chain-node.det{background:linear-gradient(135deg,var(--green),#074d22);color:#fff}
+.chain-node h4{font-size:15px;font-weight:700;margin-bottom:4px}
+.chain-node p{font-size:12px;opacity:.85}
+.chain-arrow{font-size:28px;color:#bbb;padding:0 8px;display:flex;align-items:center;flex-direction:column}
+.chain-arrow span{font-size:10px;color:var(--orange);font-weight:600;display:block;text-align:center;margin-top:2px}
+.agent-llm-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:700px){.agent-llm-grid{grid-template-columns:1fr}}
+.llm-group{border-radius:var(--radius);padding:16px 18px}
+.llm-group h4{font-size:13px;font-weight:700;margin-bottom:10px}
+.llm-group-llm{background:#fff8e1;border:1px solid #f0c060}
+.llm-group-det{background:var(--green-light);border:1px solid #a0d4b4}
+.llm-group ul{list-style:none;display:flex;flex-direction:column;gap:6px}
+.llm-group li{font-size:12.5px;background:#fff;border-radius:5px;padding:5px 10px;border:1px solid rgba(0,0,0,0.07)}
+
+/* ENDPOINTS TABLE */
+.ep-table-wrap{background:#fff;border-radius:var(--radius-lg);box-shadow:var(--shadow);overflow:hidden}
+table{width:100%;border-collapse:collapse}
+th{background:var(--kp-purple);color:#fff;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;padding:12px 16px;text-align:left;white-space:nowrap}
+td{padding:11px 16px;font-size:13px;border-bottom:1px solid #f0f0f0;vertical-align:top}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:#faf5ff}
+.method-badge{display:inline-block;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:3px;font-family:'Courier New',monospace}
+.get{background:#e8f5ed;color:var(--green)}
+.post{background:#e6edf8;color:var(--blue)}
+.put{background:#fff8e1;color:#b45000}
+.delete-m{background:#fce8e8;color:#a00}
+.stage-cell-1{color:var(--kp-purple);font-weight:600;font-size:12px}
+.stage-cell-2{color:var(--green);font-weight:600;font-size:12px}
+.stage-cell-b{color:var(--blue);font-weight:600;font-size:12px}
+.agents-cell{display:flex;flex-wrap:wrap;gap:4px}
+.a-pill{font-size:11px;background:var(--gray-light);border-radius:3px;padding:2px 7px;color:var(--gray-dark)}
+code{font-family:'Courier New',monospace;font-size:12.5px;background:var(--gray-light);padding:2px 6px;border-radius:3px;color:var(--blue)}
+
+/* FOOTER */
+footer{background:var(--kp-purple);color:rgba(255,255,255,.6);text-align:center;padding:22px;font-size:12.5px}
+footer strong{color:#fff}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-inner">
+    <span class="nav-logo">KP Claims Advisor</span>
+    <a class="nav-link" href="#overview">Overview</a>
+    <a class="nav-link" href="#stages">Two Stages</a>
+    <a class="nav-link" href="#diagram">Architecture</a>
+    <a class="nav-link" href="#swimlane">Swim Lanes</a>
+    <a class="nav-link" href="#agents">Agent Cards</a>
+    <a class="nav-link" href="#llm">LLM Fallback</a>
+    <a class="nav-link" href="#endpoints">API Endpoints</a>
+  </div>
+</nav>
+
+<!-- HERO -->
+<div class="hero" id="overview">
+  <div class="hero-badge">Agent Version</div>
+  <h1>KP Claims Advisor<br>Agent Architecture</h1>
+  <div class="hero-sub">Agent Version 2.0 &nbsp;|&nbsp; 10 Agents &nbsp;|&nbsp; 2 Stages</div>
+  <div class="hero-chips">
+    <div class="chip"><strong>Backend</strong> :8002</div>
+    <div class="chip"><strong>Frontend</strong> :5176</div>
+    <div class="chip"><strong>LLM</strong> Azure GPT-4o / Claude Sonnet</div>
+    <div class="chip"><strong>Fallback</strong> Always-on deterministic</div>
+  </div>
+</div>
+
+<main>
+
+<!-- TWO STAGE OVERVIEW -->
+<section id="stages">
+  <div class="section-title">Two-Stage System Overview</div>
+  <div class="section-sub">The system is divided into two distinct stages, each with its own set of agents and workflows.</div>
+  <div class="stage-grid">
+    <div class="stage-card s1">
+      <div class="stage-num">Stage 1</div>
+      <h3>DLP Catalyst</h3>
+      <div class="label">Triggered By</div>
+      <p>Business Analyst uploads a Decision Logic Procedure (DLP) PDF via the web interface.</p>
+      <div class="label">Agents Involved</div>
+      <ul>
+        <li>Extraction Agent</li>
+        <li>Validation Agent</li>
+        <li>Change Summary Agent</li>
+        <li>Insights Agent</li>
+      </ul>
+      <div class="label">What Happens</div>
+      <p>The PDF is converted to a structured flow JSON, validated for structural integrity, stored in the Knowledge Base, and made available for review and editing. Every edit triggers an AI-generated change summary.</p>
+      <div class="label">Output</div>
+      <div class="output-box">Validated DLP flow JSON promoted to Knowledge Base. Audit trail with change summaries attached to every edit.</div>
+    </div>
+    <div class="stage-card s2">
+      <div class="stage-num">Stage 2</div>
+      <h3>Claims Processing (Examiner)</h3>
+      <div class="label">Triggered By</div>
+      <p>Claims examiner opens a claim with hold codes, or the <code>/walk</code> API is called programmatically.</p>
+      <div class="label">Agents Involved</div>
+      <ul>
+        <li>Orchestrator</li>
+        <li>Triage Agent</li>
+        <li>Validation Agent</li>
+        <li>Execution Agent</li>
+        <li>Recommendation Agent</li>
+        <li>Escalation Agent</li>
+        <li>Insights Agent</li>
+        <li>Batch Scoring Agent</li>
+      </ul>
+      <div class="label">What Happens</div>
+      <p>The claim is automatically triaged, validated, walked through the appropriate DLP flow(s), and a recommendation is generated with a confidence score. Unresolvable cases are routed to specialist queues.</p>
+      <div class="label">Output</div>
+      <div class="output-box">Action statement + evidence list + exceptions applied + confidence score (high / medium / low). Escalation queue entry if unresolvable.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ARCHITECTURE DIAGRAM -->
+<section id="diagram">
+  <div class="section-title">Architecture Diagram</div>
+  <div class="section-sub">All 10 agents, grouped by stage. Arrows indicate primary flow direction. Colors indicate agent category.</div>
+  <div class="arch-wrap">
+    <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:20px;align-items:center">
+      <span style="display:flex;align-items:center;gap:6px;font-size:12px"><span style="display:inline-block;width:14px;height:14px;background:var(--kp-purple);border-radius:3px"></span> Stage 1 Agents</span>
+      <span style="display:flex;align-items:center;gap:6px;font-size:12px"><span style="display:inline-block;width:14px;height:14px;background:var(--teal);border-radius:3px"></span> Orchestrator</span>
+      <span style="display:flex;align-items:center;gap:6px;font-size:12px"><span style="display:inline-block;width:14px;height:14px;background:var(--green);border-radius:3px"></span> Stage 2 Core</span>
+      <span style="display:flex;align-items:center;gap:6px;font-size:12px"><span style="display:inline-block;width:14px;height:14px;background:var(--orange);border-radius:3px"></span> Escalation</span>
+      <span style="display:flex;align-items:center;gap:6px;font-size:12px"><span style="display:inline-block;width:14px;height:14px;background:var(--blue);border-radius:3px"></span> Shared (Both Stages)</span>
+    </div>
+    <div class="arch-svg-container">
+      <svg viewBox="0 0 1100 560" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI,system-ui,sans-serif">
+        <defs>
+          <marker id="arr" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#999"/></marker>
+          <marker id="arr-purple" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#460073"/></marker>
+          <marker id="arr-green" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#0f7b3a"/></marker>
+          <marker id="arr-teal" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#1a7a8a"/></marker>
+          <marker id="arr-orange" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#b85c00"/></marker>
+          <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="rgba(0,0,0,0.12)"/></filter>
+        </defs>
+
+        <!-- Stage 1 background -->
+        <rect x="30" y="20" width="340" height="520" rx="12" fill="#f3eaf9" stroke="#c49de0" stroke-width="1.5"/>
+        <text x="200" y="45" text-anchor="middle" font-size="12" font-weight="700" fill="#460073" letter-spacing="1">STAGE 1 — DLP CATALYST</text>
+
+        <!-- Stage 2 background -->
+        <rect x="400" y="20" width="670" height="520" rx="12" fill="#e8f5ed" stroke="#80c9a0" stroke-width="1.5"/>
+        <text x="735" y="45" text-anchor="middle" font-size="12" font-weight="700" fill="#0f7b3a" letter-spacing="1">STAGE 2 — CLAIMS PROCESSING</text>
+
+        <!-- PDF Input -->
+        <rect x="60" y="70" width="130" height="44" rx="6" fill="#fff" stroke="#999" stroke-width="1.2" filter="url(#shadow)"/>
+        <text x="125" y="88" text-anchor="middle" font-size="11" fill="#555" font-weight="600">BA User</text>
+        <text x="125" y="103" text-anchor="middle" font-size="10" fill="#888">Uploads DLP PDF</text>
+
+        <!-- Extraction Agent -->
+        <rect x="55" y="148" width="140" height="52" rx="8" fill="#460073" filter="url(#shadow)"/>
+        <text x="125" y="169" text-anchor="middle" font-size="11" fill="#fff" font-weight="700">Extraction Agent</text>
+        <text x="125" y="185" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.75)">PDF → Flow JSON</text>
+        <text x="125" y="197" text-anchor="middle" font-size="9" fill="rgba(255,255,255,.6)">Multi-turn LLM</text>
+
+        <!-- Validation Agent (Stage 1 use) -->
+        <rect x="55" y="234" width="140" height="52" rx="8" fill="#460073" filter="url(#shadow)"/>
+        <text x="125" y="255" text-anchor="middle" font-size="11" fill="#fff" font-weight="700">Validation Agent</text>
+        <text x="125" y="271" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.75)">Structure Check</text>
+        <text x="125" y="283" text-anchor="middle" font-size="9" fill="rgba(255,255,255,.6)">Deterministic</text>
+
+        <!-- DLP Store -->
+        <rect x="66" y="320" width="118" height="44" rx="6" fill="#fff" stroke="#c49de0" stroke-width="1.5" filter="url(#shadow)"/>
+        <text x="125" y="338" text-anchor="middle" font-size="10" font-weight="700" fill="#460073">DLP Store</text>
+        <text x="125" y="352" text-anchor="middle" font-size="9.5" fill="#888">Knowledge Base</text>
+
+        <!-- Change Summary Agent -->
+        <rect x="55" y="398" width="140" height="52" rx="8" fill="#460073" filter="url(#shadow)"/>
+        <text x="125" y="419" text-anchor="middle" font-size="11" fill="#fff" font-weight="700">Change Summary</text>
+        <text x="125" y="435" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.75)">Agent</text>
+        <text x="125" y="447" text-anchor="middle" font-size="9" fill="rgba(255,255,255,.6)">On every node edit</text>
+
+        <!-- Arrows Stage 1 vertical -->
+        <line x1="125" y1="114" x2="125" y2="148" stroke="#460073" stroke-width="1.5" marker-end="url(#arr-purple)" stroke-dasharray="4,2"/>
+        <line x1="125" y1="200" x2="125" y2="234" stroke="#460073" stroke-width="1.5" marker-end="url(#arr-purple)"/>
+        <line x1="125" y1="286" x2="125" y2="320" stroke="#460073" stroke-width="1.5" marker-end="url(#arr-purple)"/>
+        <line x1="125" y1="364" x2="125" y2="398" stroke="#460073" stroke-width="1.5" marker-end="url(#arr-purple)"/>
+
+        <!-- Claim Input -->
+        <rect x="420" y="70" width="110" height="44" rx="6" fill="#fff" stroke="#999" stroke-width="1.2" filter="url(#shadow)"/>
+        <text x="475" y="88" text-anchor="middle" font-size="11" fill="#555" font-weight="600">Claim Arrives</text>
+        <text x="475" y="103" text-anchor="middle" font-size="10" fill="#888">/walk API call</text>
+
+        <!-- Triage Agent -->
+        <rect x="420" y="148" width="110" height="52" rx="8" fill="#0f7b3a" filter="url(#shadow)"/>
+        <text x="475" y="169" text-anchor="middle" font-size="11" fill="#fff" font-weight="700">Triage Agent</text>
+        <text x="475" y="185" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.8)">Hold Code Analysis</text>
+        <text x="475" y="197" text-anchor="middle" font-size="9" fill="rgba(255,255,255,.6)">Always deterministic</text>
+
+        <!-- Orchestrator (center) -->
+        <rect x="575" y="130" width="150" height="70" rx="10" fill="#1a7a8a" filter="url(#shadow)"/>
+        <text x="650" y="156" text-anchor="middle" font-size="12" fill="#fff" font-weight="800">ORCHESTRATOR</text>
+        <text x="650" y="172" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.8)">Central Coordinator</text>
+        <text x="650" y="186" text-anchor="middle" font-size="9.5" fill="rgba(255,255,255,.65)">Triage→Val→Exec→Rec→Esc</text>
+
+        <!-- Validation Agent Stage 2 -->
+        <rect x="575" y="240" width="150" height="52" rx="8" fill="#0f7b3a" filter="url(#shadow)"/>
+        <text x="650" y="261" text-anchor="middle" font-size="11" fill="#fff" font-weight="700">Validation Agent</text>
+        <text x="650" y="277" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.8)">Claim Data Check</text>
+        <text x="650" y="289" text-anchor="middle" font-size="9" fill="rgba(255,255,255,.6)">Deterministic</text>
+
+        <!-- Execution Agent -->
+        <rect x="575" y="330" width="150" height="52" rx="8" fill="#0f7b3a" filter="url(#shadow)"/>
+        <text x="650" y="351" text-anchor="middle" font-size="11" fill="#fff" font-weight="700">Execution Agent</text>
+        <text x="650" y="367" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.8)">DLP Graph Walker</text>
+        <text x="650" y="379" text-anchor="middle" font-size="9" fill="rgba(255,255,255,.6)">LLM on ambiguous branch</text>
+
+        <!-- Recommendation Agent -->
+        <rect x="575" y="420" width="150" height="52" rx="8" fill="#0f7b3a" filter="url(#shadow)"/>
+        <text x="650" y="441" text-anchor="middle" font-size="11" fill="#fff" font-weight="700">Recommendation</text>
+        <text x="650" y="457" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.8)">Agent</text>
+        <text x="650" y="470" text-anchor="middle" font-size="9" fill="rgba(255,255,255,.6)">Action + confidence score</text>
+
+        <!-- Escalation Agent -->
+        <rect x="775" y="240" width="140" height="52" rx="8" fill="#b85c00" filter="url(#shadow)"/>
+        <text x="845" y="261" text-anchor="middle" font-size="11" fill="#fff" font-weight="700">Escalation Agent</text>
+        <text x="845" y="277" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.8)">Routes to Queue</text>
+        <text x="845" y="289" text-anchor="middle" font-size="9" fill="rgba(255,255,255,.6)">When outcome=unknown</text>
+
+        <!-- Insights Agent (shared) -->
+        <rect x="775" y="330" width="140" height="52" rx="8" fill="#003087" filter="url(#shadow)"/>
+        <text x="845" y="351" text-anchor="middle" font-size="11" fill="#fff" font-weight="700">Insights Agent</text>
+        <text x="845" y="367" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.8)">RAG Q&amp;A</text>
+        <text x="845" y="379" text-anchor="middle" font-size="9" fill="rgba(255,255,255,.6)">Both stages, on-demand</text>
+
+        <!-- Batch Scoring Agent (shared) -->
+        <rect x="775" y="420" width="140" height="52" rx="8" fill="#003087" filter="url(#shadow)"/>
+        <text x="845" y="441" text-anchor="middle" font-size="11" fill="#fff" font-weight="700">Batch Scoring</text>
+        <text x="845" y="457" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.8)">Agent</text>
+        <text x="845" y="470" text-anchor="middle" font-size="9" fill="rgba(255,255,255,.6)">Pre-scores claim queue</text>
+
+        <!-- Stage 2 arrows -->
+        <line x1="475" y1="114" x2="475" y2="148" stroke="#0f7b3a" stroke-width="1.5" marker-end="url(#arr-green)" stroke-dasharray="4,2"/>
+        <line x1="530" y1="174" x2="575" y2="168" stroke="#1a7a8a" stroke-width="1.5" marker-end="url(#arr-teal)"/>
+        <line x1="650" y1="200" x2="650" y2="240" stroke="#1a7a8a" stroke-width="1.5" marker-end="url(#arr-teal)"/>
+        <line x1="650" y1="292" x2="650" y2="330" stroke="#0f7b3a" stroke-width="1.5" marker-end="url(#arr-green)"/>
+        <line x1="650" y1="382" x2="650" y2="420" stroke="#0f7b3a" stroke-width="1.5" marker-end="url(#arr-green)"/>
+
+        <!-- Escalation arrows -->
+        <line x1="725" y1="265" x2="775" y2="265" stroke="#b85c00" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#arr-orange)"/>
+        <line x1="725" y1="356" x2="775" y2="356" stroke="#999" stroke-width="1.5" marker-end="url(#arr)"/>
+        <line x1="725" y1="446" x2="775" y2="446" stroke="#999" stroke-width="1.5" marker-end="url(#arr)"/>
+
+        <!-- Stage 1 → Stage 2 connection -->
+        <line x1="195" y1="342" x2="420" y2="342" stroke="#999" stroke-width="1.5" stroke-dasharray="6,3" marker-end="url(#arr)"/>
+        <text x="305" y="335" text-anchor="middle" font-size="10" fill="#888">DLP promoted to KB</text>
+
+        <!-- Labels for escalation conditions -->
+        <text x="748" y="258" text-anchor="end" font-size="9" fill="#b85c00">if invalid /</text>
+        <text x="748" y="270" text-anchor="end" font-size="9" fill="#b85c00">unknown</text>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- SWIM LANES -->
+<section id="swimlane">
+  <div class="section-title">Swim Lane Diagrams</div>
+  <div class="section-sub">Step-by-step process flows for each stage. Each box is in its actor's lane; arrows show exact handoffs between actors.</div>
+  <div class="tabs">
+    <button class="tab-btn active" onclick="showTab('s1-swim')">Stage 1 — DLP Catalyst</button>
+    <button class="tab-btn" onclick="showTab('s2-swim')">Stage 2 — Claims Processing</button>
+  </div>
+
+  <!-- ═══ STAGE 1 SVG SWIM LANE ═══ -->
+  <div class="tab-panel active" id="s1-swim">
+    <div style="background:#fff;border-radius:0 var(--radius-lg) var(--radius-lg) var(--radius-lg);box-shadow:var(--shadow);padding:24px;overflow-x:auto">
+      <p style="font-size:12px;color:var(--gray-mid);margin-bottom:14px">Scroll right if needed. Boxes sit in their actor's lane; arrows cross lanes to show handoffs.</p>
+      <svg viewBox="0 0 1340 430" width="1340" style="min-width:900px;display:block" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI,system-ui,sans-serif">
+        <defs>
+          <marker id="s1arr" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#460073"/></marker>
+          <marker id="s1arr-gray" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#777"/></marker>
+        </defs>
+
+        <!-- ── Lane backgrounds ── -->
+        <!-- Header -->
+        <rect x="0" y="0" width="1340" height="38" fill="#460073"/>
+        <text x="80" y="24" font-size="11" font-weight="700" fill="rgba(255,255,255,.7)" letter-spacing="1">ACTOR / SYSTEM</text>
+        <text x="180" y="24" font-size="11" font-weight="600" fill="rgba(255,255,255,.55)" letter-spacing="1">PROCESS STEPS  →</text>
+
+        <!-- User (BA): y 38–118 -->
+        <rect x="0" y="38" width="155" height="80" fill="#f3eaf9"/>
+        <rect x="155" y="38" width="1185" height="80" fill="#fdfaff"/>
+        <text x="77" y="72" text-anchor="middle" font-size="12" font-weight="700" fill="#460073">User</text>
+        <text x="77" y="87" text-anchor="middle" font-size="11" fill="#7a4fb0">(BA / Reviewer)</text>
+
+        <!-- Extraction Agent: y 118–198 -->
+        <rect x="0" y="118" width="155" height="80" fill="#ede4f7"/>
+        <rect x="155" y="118" width="1185" height="80" fill="#faf5ff"/>
+        <text x="77" y="152" text-anchor="middle" font-size="12" font-weight="700" fill="#460073">Extraction</text>
+        <text x="77" y="167" text-anchor="middle" font-size="11" fill="#7a4fb0">Agent</text>
+
+        <!-- Validation Agent: y 198–268 -->
+        <rect x="0" y="198" width="155" height="70" fill="#ede4f7"/>
+        <rect x="155" y="198" width="1185" height="70" fill="#faf5ff"/>
+        <text x="77" y="229" text-anchor="middle" font-size="12" font-weight="700" fill="#460073">Validation</text>
+        <text x="77" y="244" text-anchor="middle" font-size="11" fill="#7a4fb0">Agent</text>
+
+        <!-- DLP Store: y 268–338 -->
+        <rect x="0" y="268" width="155" height="70" fill="#f5f5f5"/>
+        <rect x="155" y="268" width="1185" height="70" fill="#fafafa"/>
+        <text x="77" y="299" text-anchor="middle" font-size="12" font-weight="700" fill="#444">DLP Store</text>
+        <text x="77" y="314" text-anchor="middle" font-size="11" fill="#777">Knowledge Base</text>
+
+        <!-- Change Summary: y 338–418 -->
+        <rect x="0" y="338" width="155" height="80" fill="#ede4f7"/>
+        <rect x="155" y="338" width="1185" height="80" fill="#faf5ff"/>
+        <text x="77" y="369" text-anchor="middle" font-size="12" font-weight="700" fill="#460073">Change</text>
+        <text x="77" y="384" text-anchor="middle" font-size="11" fill="#7a4fb0">Summary Agent</text>
+
+        <!-- Lane dividers -->
+        <line x1="155" y1="38" x2="155" y2="418" stroke="#d0c0e8" stroke-width="1.5"/>
+        <line x1="0" y1="118" x2="1340" y2="118" stroke="#d0c0e8" stroke-width="1"/>
+        <line x1="0" y1="198" x2="1340" y2="198" stroke="#d0c0e8" stroke-width="1"/>
+        <line x1="0" y1="268" x2="1340" y2="268" stroke="#d0c0e8" stroke-width="1"/>
+        <line x1="0" y1="338" x2="1340" y2="338" stroke="#d0c0e8" stroke-width="1"/>
+        <rect x="0" y="0" width="1340" height="418" fill="none" stroke="#c8b8e0" stroke-width="1.5"/>
+
+        <!-- ── Step numbers ── -->
+        <!-- Step circles along top -->
+        <g fill="#460073" font-size="9" font-weight="700" text-anchor="middle">
+          <circle cx="230" cy="50" r="9" fill="#460073"/><text x="230" y="54" fill="#fff">1</text>
+          <circle cx="380" cy="50" r="9" fill="#460073"/><text x="380" y="54" fill="#fff">2</text>
+          <circle cx="520" cy="50" r="9" fill="#460073"/><text x="520" y="54" fill="#fff">3</text>
+          <circle cx="660" cy="50" r="9" fill="#460073"/><text x="660" y="54" fill="#fff">4</text>
+          <circle cx="800" cy="50" r="9" fill="#460073"/><text x="800" y="54" fill="#fff">5</text>
+          <circle cx="800" cy="50" r="9" fill="#460073"/><text x="800" y="54" fill="#fff">5</text>
+          <circle cx="940" cy="50" r="9" fill="#460073"/><text x="940" y="54" fill="#fff">6</text>
+          <circle cx="1090" cy="50" r="9" fill="#460073"/><text x="1090" y="54" fill="#fff">7</text>
+          <circle cx="1240" cy="50" r="9" fill="#460073"/><text x="1240" y="54" fill="#fff">8</text>
+        </g>
+
+        <!-- ── BOXES ── -->
+        <!-- B1: User — Upload DLP PDF (center 230,78) -->
+        <rect x="171" y="56" width="118" height="44" rx="6" fill="#fff" stroke="#460073" stroke-width="1.5"/>
+        <text x="230" y="73" text-anchor="middle" font-size="11" font-weight="700" fill="#460073">Upload DLP PDF</text>
+        <text x="230" y="87" text-anchor="middle" font-size="10" fill="#7a4fb0">POST /api/dlps</text>
+
+        <!-- B2: Extraction — Extract Nodes (center 380,158) -->
+        <rect x="321" y="136" width="118" height="44" rx="6" fill="#460073"/>
+        <text x="380" y="153" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">Extract Nodes</text>
+        <text x="380" y="167" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.8)">LLM Pass 1</text>
+
+        <!-- B3: Extraction — Self-Review (center 520,158) -->
+        <rect x="461" y="136" width="118" height="44" rx="6" fill="#460073"/>
+        <text x="520" y="153" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">Self-Review</text>
+        <text x="520" y="167" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.8)">LLM Pass 2</text>
+
+        <!-- B4: Extraction — Commit JSON (center 660,158) -->
+        <rect x="601" y="136" width="118" height="44" rx="6" fill="#460073"/>
+        <text x="660" y="153" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">Commit JSON</text>
+        <text x="660" y="167" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.8)">LLM Pass 3</text>
+
+        <!-- B5: Validation — Check Structure (center 800,233) -->
+        <rect x="741" y="211" width="118" height="44" rx="6" fill="#460073"/>
+        <text x="800" y="228" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">Check Structure</text>
+        <text x="800" y="242" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.8)">Dangling branches?</text>
+
+        <!-- B6: DLP Store — Save Flow (center 800,303) -->
+        <rect x="741" y="281" width="118" height="44" rx="6" fill="#fff" stroke="#888" stroke-width="1.5"/>
+        <text x="800" y="298" text-anchor="middle" font-size="11" font-weight="700" fill="#444">Save Flow JSON</text>
+        <text x="800" y="312" text-anchor="middle" font-size="10" fill="#777">to Knowledge Base</text>
+
+        <!-- B7: User — Review in UI (center 940,78) -->
+        <rect x="881" y="56" width="118" height="44" rx="6" fill="#fff" stroke="#460073" stroke-width="1.5"/>
+        <text x="940" y="73" text-anchor="middle" font-size="11" font-weight="700" fill="#460073">Review Flow</text>
+        <text x="940" y="87" text-anchor="middle" font-size="10" fill="#7a4fb0">in UI</text>
+
+        <!-- B8: User — Edit Node (center 1090,78) -->
+        <rect x="1031" y="56" width="118" height="44" rx="6" fill="#fff" stroke="#460073" stroke-width="1.5"/>
+        <text x="1090" y="73" text-anchor="middle" font-size="11" font-weight="700" fill="#460073">Edit Node</text>
+        <text x="1090" y="87" text-anchor="middle" font-size="10" fill="#7a4fb0">(reviewer edits)</text>
+
+        <!-- B9: DLP Store — Update on Edit (center 1090,303) -->
+        <rect x="1031" y="281" width="118" height="44" rx="6" fill="#fff" stroke="#888" stroke-width="1.5"/>
+        <text x="1090" y="298" text-anchor="middle" font-size="11" font-weight="700" fill="#444">Update Node</text>
+        <text x="1090" y="312" text-anchor="middle" font-size="10" fill="#777">on Edit</text>
+
+        <!-- B10: Change Summary — Generate (center 1090,378) -->
+        <rect x="1031" y="356" width="118" height="44" rx="6" fill="#460073"/>
+        <text x="1090" y="373" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">Generate Summary</text>
+        <text x="1090" y="387" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.8)">+ Risk Level</text>
+
+        <!-- B11: User — Promote to KB (center 1240,78) -->
+        <rect x="1181" y="56" width="118" height="44" rx="6" fill="#0f7b3a"/>
+        <text x="1240" y="73" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">Promote to KB</text>
+        <text x="1240" y="87" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.85)">Flow goes Active ✓</text>
+
+        <!-- ── ARROWS ── -->
+        <!-- 1→2: User→Extraction: down from B1 bottom, right to B2 left -->
+        <path d="M230,100 V136 H321" fill="none" stroke="#460073" stroke-width="1.8" marker-end="url(#s1arr)"/>
+
+        <!-- 2→3: horizontal within Extraction -->
+        <path d="M439,158 H461" fill="none" stroke="#460073" stroke-width="1.8" marker-end="url(#s1arr)"/>
+
+        <!-- 3→4: horizontal within Extraction -->
+        <path d="M579,158 H601" fill="none" stroke="#460073" stroke-width="1.8" marker-end="url(#s1arr)"/>
+
+        <!-- 4→5: Extraction→Validation: down from B4 bottom, right to B5 left -->
+        <path d="M660,180 V211 H741" fill="none" stroke="#460073" stroke-width="1.8" marker-end="url(#s1arr)"/>
+
+        <!-- 5→6: vertical within Validation→DLP Store -->
+        <path d="M800,255 V281" fill="none" stroke="#460073" stroke-width="1.8" marker-end="url(#s1arr)"/>
+
+        <!-- 6→7: DLP Store→User: right from B6, up to User lane, enter B7 from below -->
+        <path d="M800,325 V345 H940 V100" fill="none" stroke="#460073" stroke-width="1.8" marker-end="url(#s1arr)"/>
+        <text x="872" y="340" text-anchor="middle" font-size="9" fill="#460073" font-style="italic">flow saved</text>
+
+        <!-- 7→8: horizontal within User -->
+        <path d="M999,78 H1031" fill="none" stroke="#460073" stroke-width="1.8" marker-end="url(#s1arr)"/>
+
+        <!-- 8→9: User→DLP Store: down from B8 bottom through lanes -->
+        <path d="M1090,100 V281" fill="none" stroke="#460073" stroke-width="1.8" marker-end="url(#s1arr)" stroke-dasharray="5,3"/>
+        <text x="1105" y="200" font-size="9" fill="#460073" font-style="italic">edit trigger</text>
+
+        <!-- 9→10: DLP Store→Change Summary: down -->
+        <path d="M1090,325 V356" fill="none" stroke="#460073" stroke-width="1.8" marker-end="url(#s1arr)"/>
+
+        <!-- 10→11: Change Summary→User: right then UP to enter B11 from below -->
+        <path d="M1149,378 H1240 V100" fill="none" stroke="#460073" stroke-width="1.8" marker-end="url(#s1arr)"/>
+        <text x="1200" y="374" font-size="9" fill="#460073" font-style="italic">summary ready</text>
+      </svg>
+    </div>
+  </div>
+
+  <!-- ═══ STAGE 2 SVG SWIM LANE ═══ -->
+  <div class="tab-panel" id="s2-swim">
+    <div style="background:#fff;border-radius:0 var(--radius-lg) var(--radius-lg) var(--radius-lg);box-shadow:var(--shadow);padding:24px;overflow-x:auto">
+      <p style="font-size:12px;color:var(--gray-mid);margin-bottom:14px">Dashed orange arrows show conditional escalation paths (only triggered on hard errors or unresolvable outcomes).</p>
+      <svg viewBox="0 0 1340 578" width="1340" style="min-width:900px;display:block" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI,system-ui,sans-serif">
+        <defs>
+          <marker id="s2arr" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#0f7b3a"/></marker>
+          <marker id="s2arr-t" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#1a7a8a"/></marker>
+          <marker id="s2arr-o" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#b85c00"/></marker>
+          <marker id="s2arr-d" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0,8 3,0 6" fill="#b85c00"/></marker>
+        </defs>
+
+        <!-- ── Lane backgrounds ── -->
+        <!-- Header -->
+        <rect x="0" y="0" width="1340" height="38" fill="#0f7b3a"/>
+        <text x="80" y="24" font-size="11" font-weight="700" fill="rgba(255,255,255,.7)" letter-spacing="1">ACTOR / SYSTEM</text>
+        <text x="180" y="24" font-size="11" font-weight="600" fill="rgba(255,255,255,.55)" letter-spacing="1">PROCESS STEPS  →</text>
+
+        <!-- API Layer: y 38–108 -->
+        <rect x="0" y="38" width="155" height="70" fill="#e6edf8"/>
+        <rect x="155" y="38" width="1185" height="70" fill="#f0f5fd"/>
+        <text x="77" y="68" text-anchor="middle" font-size="12" font-weight="700" fill="#003087">API Layer</text>
+        <text x="77" y="83" text-anchor="middle" font-size="11" fill="#4a6fa0">:8002</text>
+
+        <!-- Orchestrator: y 108–178 -->
+        <rect x="0" y="108" width="155" height="70" fill="#e0f4f6"/>
+        <rect x="155" y="108" width="1185" height="70" fill="#f0fafb"/>
+        <text x="77" y="138" text-anchor="middle" font-size="12" font-weight="700" fill="#1a7a8a">Orchestrator</text>
+        <text x="77" y="153" text-anchor="middle" font-size="11" fill="#3a9aaa">Coordinates all</text>
+
+        <!-- Triage Agent: y 178–248 -->
+        <rect x="0" y="178" width="155" height="70" fill="#e8f5ed"/>
+        <rect x="155" y="178" width="1185" height="70" fill="#f4fbf6"/>
+        <text x="77" y="208" text-anchor="middle" font-size="12" font-weight="700" fill="#0f7b3a">Triage Agent</text>
+        <text x="77" y="223" text-anchor="middle" font-size="11" fill="#3a9a5a">Always deterministic</text>
+
+        <!-- Validation Agent: y 248–318 -->
+        <rect x="0" y="248" width="155" height="70" fill="#e8f5ed"/>
+        <rect x="155" y="248" width="1185" height="70" fill="#f4fbf6"/>
+        <text x="77" y="278" text-anchor="middle" font-size="12" font-weight="700" fill="#0f7b3a">Validation</text>
+        <text x="77" y="293" text-anchor="middle" font-size="11" fill="#3a9a5a">Agent</text>
+
+        <!-- Execution Agent: y 318–398 -->
+        <rect x="0" y="318" width="155" height="80" fill="#e8f5ed"/>
+        <rect x="155" y="318" width="1185" height="80" fill="#f4fbf6"/>
+        <text x="77" y="352" text-anchor="middle" font-size="12" font-weight="700" fill="#0f7b3a">Execution</text>
+        <text x="77" y="367" text-anchor="middle" font-size="11" fill="#3a9a5a">Agent</text>
+
+        <!-- Recommendation Agent: y 398–468 -->
+        <rect x="0" y="398" width="155" height="70" fill="#e8f5ed"/>
+        <rect x="155" y="398" width="1185" height="70" fill="#f4fbf6"/>
+        <text x="77" y="428" text-anchor="middle" font-size="12" font-weight="700" fill="#0f7b3a">Recommendation</text>
+        <text x="77" y="443" text-anchor="middle" font-size="11" fill="#3a9a5a">Agent</text>
+
+        <!-- Escalation Agent: y 468–548 -->
+        <rect x="0" y="468" width="155" height="80" fill="#fdf0e6"/>
+        <rect x="155" y="468" width="1185" height="80" fill="#fef7f0"/>
+        <text x="77" y="500" text-anchor="middle" font-size="12" font-weight="700" fill="#b85c00">Escalation</text>
+        <text x="77" y="515" text-anchor="middle" font-size="11" fill="#d47a20">Agent</text>
+        <text x="77" y="530" text-anchor="middle" font-size="9" fill="#d47a20" font-style="italic">(conditional)</text>
+
+        <!-- Lane dividers -->
+        <line x1="155" y1="38" x2="155" y2="548" stroke="#a0c8a8" stroke-width="1.5"/>
+        <line x1="0" y1="108" x2="1340" y2="108" stroke="#a0d4b0" stroke-width="1"/>
+        <line x1="0" y1="178" x2="1340" y2="178" stroke="#a0d4b0" stroke-width="1"/>
+        <line x1="0" y1="248" x2="1340" y2="248" stroke="#a0d4b0" stroke-width="1"/>
+        <line x1="0" y1="318" x2="1340" y2="318" stroke="#a0d4b0" stroke-width="1"/>
+        <line x1="0" y1="398" x2="1340" y2="398" stroke="#a0d4b0" stroke-width="1"/>
+        <line x1="0" y1="468" x2="1340" y2="468" stroke="#d4a880" stroke-width="1.5" stroke-dasharray="4,3"/>
+        <rect x="0" y="0" width="1340" height="548" fill="none" stroke="#a0c8a8" stroke-width="1.5"/>
+
+        <!-- Step numbers -->
+        <g font-size="9" font-weight="700" text-anchor="middle">
+          <circle cx="230" cy="50" r="9" fill="#003087"/><text x="230" y="54" fill="#fff">1</text>
+          <circle cx="390" cy="50" r="9" fill="#0f7b3a"/><text x="390" y="54" fill="#fff">2</text>
+          <circle cx="540" cy="50" r="9" fill="#0f7b3a"/><text x="540" y="54" fill="#fff">3</text>
+          <circle cx="690" cy="50" r="9" fill="#0f7b3a"/><text x="690" y="54" fill="#fff">4</text>
+          <circle cx="840" cy="50" r="9" fill="#0f7b3a"/><text x="840" y="54" fill="#fff">5</text>
+          <circle cx="1000" cy="50" r="9" fill="#0f7b3a"/><text x="1000" y="54" fill="#fff">6</text>
+          <circle cx="1160" cy="50" r="9" fill="#003087"/><text x="1160" y="54" fill="#fff">7</text>
+        </g>
+
+        <!-- ── BOXES ── -->
+        <!-- B1: API — POST /walk (center 230,73) -->
+        <rect x="171" y="51" width="118" height="44" rx="6" fill="#003087"/>
+        <text x="230" y="68" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">POST /walk</text>
+        <text x="230" y="82" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.8)">Claim arrives</text>
+
+        <!-- B2: Orchestrator — Activate (center 230,143) -->
+        <rect x="171" y="121" width="118" height="44" rx="6" fill="#1a7a8a"/>
+        <text x="230" y="138" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">Orchestrator</text>
+        <text x="230" y="152" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.8)">Activate &amp; Sequence</text>
+
+        <!-- B3: Triage — Read Hold Codes (center 390,213) -->
+        <rect x="331" y="191" width="118" height="44" rx="6" fill="#0f7b3a"/>
+        <text x="390" y="208" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">Read Hold Codes</text>
+        <text x="390" y="222" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.8)">LOB, Form, Rev Code</text>
+
+        <!-- B4: Triage — Select DLPs (center 540,213) -->
+        <rect x="481" y="191" width="118" height="44" rx="6" fill="#0f7b3a"/>
+        <text x="540" y="208" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">Select DLP(s)</text>
+        <text x="540" y="222" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.8)">+ Priority + Edge Flags</text>
+
+        <!-- B5: Validation — Validate Claim (center 690,283) -->
+        <rect x="631" y="261" width="118" height="44" rx="6" fill="#0f7b3a"/>
+        <text x="690" y="278" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">Validate Claim</text>
+        <text x="690" y="292" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.8)">Fields, dates, numbers</text>
+
+        <!-- B6: Execution — Walk DLP Graph (center 690,358) -->
+        <rect x="631" y="336" width="118" height="44" rx="6" fill="#0f7b3a"/>
+        <text x="690" y="353" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">Walk DLP Graph</text>
+        <text x="690" y="367" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.8)">Node by node</text>
+
+        <!-- B7: Execution — LLM on Ambiguous (center 840,358) dashed border -->
+        <rect x="781" y="336" width="118" height="44" rx="6" fill="#fff" stroke="#0f7b3a" stroke-width="1.5" stroke-dasharray="5,3"/>
+        <text x="840" y="351" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0f7b3a">Ambiguous Branch?</text>
+        <text x="840" y="365" text-anchor="middle" font-size="10" fill="#3a9a5a">→ LLM Judgment</text>
+
+        <!-- B8: Execution — Return Trace (center 1000,358) -->
+        <rect x="941" y="336" width="118" height="44" rx="6" fill="#0f7b3a"/>
+        <text x="1000" y="353" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">Return Path</text>
+        <text x="1000" y="367" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.8)">+ Execution Trace</text>
+
+        <!-- B9: Recommendation — Synthesise (center 1000,433) -->
+        <rect x="941" y="411" width="118" height="44" rx="6" fill="#0f7b3a"/>
+        <text x="1000" y="428" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">Synthesise Evidence</text>
+        <text x="1000" y="442" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.8)">Action + Citations</text>
+
+        <!-- B10: Recommendation — Confidence Score (center 1160,433) -->
+        <rect x="1101" y="411" width="118" height="44" rx="6" fill="#0f7b3a"/>
+        <text x="1160" y="428" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">Confidence Score</text>
+        <text x="1160" y="442" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.8)">High / Medium / Low</text>
+
+        <!-- B11: API — 200 Response (center 1160,73) -->
+        <rect x="1101" y="51" width="118" height="44" rx="6" fill="#003087"/>
+        <text x="1160" y="66" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">200 Response</text>
+        <text x="1160" y="80" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.8)">Recommendation JSON</text>
+
+        <!-- ESC-A: Escalation — Score Urgency (center 690,508) -->
+        <rect x="631" y="486" width="118" height="44" rx="6" fill="#b85c00"/>
+        <text x="690" y="503" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">Score Urgency</text>
+        <text x="690" y="517" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.8)">0–100 scale</text>
+
+        <!-- ESC-B: Escalation — Route to Queue (center 870,508) -->
+        <rect x="811" y="486" width="118" height="44" rx="6" fill="#b85c00"/>
+        <text x="870" y="503" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">Route to Queue</text>
+        <text x="870" y="517" text-anchor="middle" font-size="10" fill="rgba(255,255,255,.8)">auth/cob/dup/pricing</text>
+
+        <!-- ── MAIN FLOW ARROWS ── -->
+        <!-- B1→B2: API→Orchestrator vertical down -->
+        <path d="M230,95 V121" fill="none" stroke="#1a7a8a" stroke-width="2" marker-end="url(#s2arr-t)"/>
+
+        <!-- B2→B3: Orchestrator→Triage: down then right -->
+        <path d="M230,165 V191 H331" fill="none" stroke="#0f7b3a" stroke-width="2" marker-end="url(#s2arr)"/>
+
+        <!-- B3→B4: Triage horizontal -->
+        <path d="M449,213 H481" fill="none" stroke="#0f7b3a" stroke-width="2" marker-end="url(#s2arr)"/>
+
+        <!-- B4→B5: Triage→Validation: down then right -->
+        <path d="M540,235 V261 H631" fill="none" stroke="#0f7b3a" stroke-width="2" marker-end="url(#s2arr)"/>
+
+        <!-- B5→B6: Validation→Execution: vertical down -->
+        <path d="M690,305 V336" fill="none" stroke="#0f7b3a" stroke-width="2" marker-end="url(#s2arr)"/>
+
+        <!-- B6→B7: conditional LLM path (dashed) -->
+        <path d="M749,358 H781" fill="none" stroke="#0f7b3a" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#s2arr)"/>
+        <text x="765" y="350" text-anchor="middle" font-size="8.5" fill="#3a9a5a" font-style="italic">if ambiguous</text>
+
+        <!-- B7→B8: back to main execution -->
+        <path d="M899,358 H941" fill="none" stroke="#0f7b3a" stroke-width="2" marker-end="url(#s2arr)"/>
+
+        <!-- B6→B8 direct path (skip B7 if deterministic) -->
+        <path d="M749,370 Q845,390 941,370" fill="none" stroke="#0f7b3a" stroke-width="1.2" stroke-dasharray="3,3" marker-end="url(#s2arr)" opacity="0.4"/>
+        <text x="845" y="395" text-anchor="middle" font-size="8" fill="#3a9a5a" opacity="0.7">if deterministic</text>
+
+        <!-- B8→B9: Execution→Recommendation: vertical down -->
+        <path d="M1000,380 V411" fill="none" stroke="#0f7b3a" stroke-width="2" marker-end="url(#s2arr)"/>
+
+        <!-- B9→B10: Recommendation horizontal -->
+        <path d="M1059,433 H1101" fill="none" stroke="#0f7b3a" stroke-width="2" marker-end="url(#s2arr)"/>
+
+        <!-- B10→B11: Recommendation→API: right then UP -->
+        <path d="M1219,433 H1270 V95 H1219" fill="none" stroke="#003087" stroke-width="2" marker-end="url(#s2arr-t)"/>
+        <text x="1283" y="265" font-size="9" fill="#003087" font-style="italic" transform="rotate(90,1283,265)">response returned</text>
+
+        <!-- ── ESCALATION ARROWS (dashed orange) ── -->
+        <!-- B5→ESC-A: hard validation error -->
+        <path d="M690,305 V486" fill="none" stroke="#b85c00" stroke-width="1.8" stroke-dasharray="5,3" marker-end="url(#s2arr-o)"/>
+        <text x="706" y="400" font-size="9" fill="#b85c00" font-style="italic">hard error →</text>
+
+        <!-- B8→ESC-B: unknown outcome -->
+        <path d="M1000,380 V468 H929" fill="none" stroke="#b85c00" stroke-width="1.8" stroke-dasharray="5,3" marker-end="url(#s2arr-o)"/>
+        <text x="1016" y="430" font-size="9" fill="#b85c00" font-style="italic">unknown →</text>
+
+        <!-- ESC-A→ESC-B: horizontal in Escalation -->
+        <path d="M749,508 H811" fill="none" stroke="#b85c00" stroke-width="2" marker-end="url(#s2arr-o)"/>
+
+        <!-- Escalation note -->
+        <rect x="158" y="471" width="160" height="24" rx="4" fill="#ffeedd" stroke="#d4a060" stroke-width="1"/>
+        <text x="238" y="487" text-anchor="middle" font-size="9.5" fill="#b85c00" font-weight="600">⚡ Conditional path only</text>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- AGENT CARDS -->
+<section id="agents">
+  <div class="section-title">Agent Reference Cards</div>
+  <div class="section-sub">Click any card for full details — inputs, outputs, LLM usage, fallback behavior, and API triggers.</div>
+  <div class="agent-grid">
+
+    <!-- 1. Orchestrator -->
+    <div class="agent-card orchestrator" onclick="openModal('orchestrator')">
+      <div class="agent-num">Agent 01</div>
+      <div class="agent-stage-badge badge-orch">Orchestrator</div>
+      <div class="agent-name">Orchestrator</div>
+      <div class="agent-role">Central coordinator for Stage 2. Sequences all agents in the correct order.</div>
+      <div class="agent-trigger"><strong>Active when:</strong> Every <code>/walk</code> API call. Never called directly.</div>
+      <div class="card-click-hint">Click for details</div>
+    </div>
+
+    <!-- 2. Triage -->
+    <div class="agent-card stage2" onclick="openModal('triage')">
+      <div class="agent-num">Agent 02</div>
+      <div class="agent-stage-badge badge-s2">Stage 2</div>
+      <div class="agent-name">Triage Agent</div>
+      <div class="agent-role">Reads hold codes, LOB, claim form, revenue code. Determines which DLP(s) apply.</div>
+      <div class="agent-trigger"><strong>Active when:</strong> First step of every claim. Always deterministic.</div>
+      <div class="card-click-hint">Click for details</div>
+    </div>
+
+    <!-- 3. Validation -->
+    <div class="agent-card stage2" onclick="openModal('validation')">
+      <div class="agent-num">Agent 03</div>
+      <div class="agent-stage-badge badge-s2">Both Stages</div>
+      <div class="agent-name">Validation Agent</div>
+      <div class="agent-role">Stage 1: validates DLP flow JSON structure. Stage 2: validates claim data fields.</div>
+      <div class="agent-trigger"><strong>Active when:</strong> After extraction (Stage 1) and after triage (Stage 2).</div>
+      <div class="card-click-hint">Click for details</div>
+    </div>
+
+    <!-- 4. Extraction -->
+    <div class="agent-card stage1" onclick="openModal('extraction')">
+      <div class="agent-num">Agent 04</div>
+      <div class="agent-stage-badge badge-s1">Stage 1</div>
+      <div class="agent-name">Extraction Agent</div>
+      <div class="agent-role">Converts a DLP PDF into structured flow JSON using a multi-turn LLM self-review loop.</div>
+      <div class="agent-trigger"><strong>Active when:</strong> Stage 1 PDF upload only.</div>
+      <div class="card-click-hint">Click for details</div>
+    </div>
+
+    <!-- 5. Execution -->
+    <div class="agent-card stage2" onclick="openModal('execution')">
+      <div class="agent-num">Agent 05</div>
+      <div class="agent-stage-badge badge-s2">Stage 2</div>
+      <div class="agent-name">Execution Agent</div>
+      <div class="agent-role">Wraps the deterministic flow engine. Walks the DLP graph node-by-node.</div>
+      <div class="agent-trigger"><strong>Active when:</strong> Once per DLP in the orchestrated sequence.</div>
+      <div class="card-click-hint">Click for details</div>
+    </div>
+
+    <!-- 6. Recommendation -->
+    <div class="agent-card stage2" onclick="openModal('recommendation')">
+      <div class="agent-num">Agent 06</div>
+      <div class="agent-stage-badge badge-s2">Stage 2</div>
+      <div class="agent-name">Recommendation Agent</div>
+      <div class="agent-role">Synthesises the execution trace into an action statement, evidence list, and confidence score.</div>
+      <div class="agent-trigger"><strong>Active when:</strong> Final step before response. After all DLP executions complete.</div>
+      <div class="card-click-hint">Click for details</div>
+    </div>
+
+    <!-- 7. Escalation -->
+    <div class="agent-card escalation" onclick="openModal('escalation')">
+      <div class="agent-num">Agent 07</div>
+      <div class="agent-stage-badge badge-esc">Escalation</div>
+      <div class="agent-name">Escalation Agent</div>
+      <div class="agent-role">Triggered when outcome is unknown or validation fails hard. Routes to specialist queue.</div>
+      <div class="agent-trigger"><strong>Active when:</strong> On hard validation failure or unresolvable outcome.</div>
+      <div class="card-click-hint">Click for details</div>
+    </div>
+
+    <!-- 8. Change Summary -->
+    <div class="agent-card stage1" onclick="openModal('changesummary')">
+      <div class="agent-num">Agent 08</div>
+      <div class="agent-stage-badge badge-s1">Stage 1</div>
+      <div class="agent-name">Change Summary Agent</div>
+      <div class="agent-role">Triggered on every DLP node edit. Generates what changed, downstream impact, and risk level.</div>
+      <div class="agent-trigger"><strong>Active when:</strong> Every node edit in Stage 1 review.</div>
+      <div class="card-click-hint">Click for details</div>
+    </div>
+
+    <!-- 9. Insights -->
+    <div class="agent-card shared" onclick="openModal('insights')">
+      <div class="agent-num">Agent 09</div>
+      <div class="agent-stage-badge badge-both">Both Stages</div>
+      <div class="agent-name">Insights Agent</div>
+      <div class="agent-role">RAG-powered Q&A. Builds keyword index over flow JSONs and answers with cited node IDs.</div>
+      <div class="agent-trigger"><strong>Active when:</strong> On-demand in both stages. When examiner asks a question.</div>
+      <div class="card-click-hint">Click for details</div>
+    </div>
+
+    <!-- 10. Batch Scoring -->
+    <div class="agent-card shared" onclick="openModal('batchscoring')">
+      <div class="agent-num">Agent 10</div>
+      <div class="agent-stage-badge badge-both">Both Stages</div>
+      <div class="agent-name">Batch Scoring Agent</div>
+      <div class="agent-role">Pre-scores all claims through their DLP flows and caches results for instant queue loading.</div>
+      <div class="agent-trigger"><strong>Active when:</strong> On-demand trigger (nightly in production).</div>
+      <div class="card-click-hint">Click for details</div>
+    </div>
+
+  </div>
+</section>
+
+<!-- LLM FALLBACK CHAIN -->
+<section id="llm">
+  <div class="section-title">LLM Fallback Chain</div>
+  <div class="section-sub">Every agent that uses an LLM follows the same 3-tier fallback. The system always produces a result — even with no API keys configured.</div>
+  <div class="llm-chain">
+    <div class="chain-visual">
+      <div class="chain-node azure">
+        <h4>Azure OpenAI</h4>
+        <p>GPT-4o</p>
+        <p style="margin-top:6px;font-size:10px;opacity:.7">Primary</p>
+      </div>
+      <div class="chain-arrow">
+        <span style="font-size:20px;color:#bbb">&#8594;</span>
+        <span>if unavailable</span>
+      </div>
+      <div class="chain-node anthropic">
+        <h4>Anthropic Claude</h4>
+        <p>claude-sonnet</p>
+        <p style="margin-top:6px;font-size:10px;opacity:.7">Secondary</p>
+      </div>
+      <div class="chain-arrow">
+        <span style="font-size:20px;color:#bbb">&#8594;</span>
+        <span>if unavailable</span>
+      </div>
+      <div class="chain-node det">
+        <h4>Deterministic</h4>
+        <p>Rule-based fallback</p>
+        <p style="margin-top:6px;font-size:10px;opacity:.7">Always available</p>
+      </div>
+    </div>
+
+    <div class="agent-llm-grid">
+      <div class="llm-group llm-group-llm">
+        <h4 style="color:#b45000">Uses LLM (with fallback)</h4>
+        <ul>
+          <li>Extraction Agent — multi-turn LLM self-review loop (3 passes)</li>
+          <li>Execution Agent — single-turn LLM on ambiguous branch only</li>
+          <li>Recommendation Agent — LLM synthesis if key available</li>
+          <li>Change Summary Agent — LLM generates summary + risk on edit</li>
+          <li>Insights Agent — LLM Q&amp;A with RAG-retrieved context</li>
+        </ul>
+      </div>
+      <div class="llm-group llm-group-det">
+        <h4 style="color:var(--green)">Always Deterministic (no LLM)</h4>
+        <ul>
+          <li>Triage Agent — rule-based hold code mapping, always consistent</li>
+          <li>Validation Agent — structural/data checks, no LLM in any mode</li>
+          <li>Orchestrator — sequencing logic only, no generation</li>
+          <li>Escalation Agent — scoring formula + queue routing rules</li>
+          <li>Batch Scoring Agent — pre-computation using deterministic engine</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- API ENDPOINTS -->
+<section id="endpoints">
+  <div class="section-title">API Endpoints Reference</div>
+  <div class="section-sub">All backend endpoints (:8002) and the agents they trigger. Frontend runs on :5176.</div>
+  <div class="ep-table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Endpoint</th>
+          <th>Method</th>
+          <th>Stage</th>
+          <th>Agents Triggered</th>
+          <th>Response</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>/upload</code></td>
+          <td><span class="method-badge post">POST</span></td>
+          <td class="stage-cell-1">Stage 1</td>
+          <td><div class="agents-cell"><span class="a-pill">Extraction</span><span class="a-pill">Validation</span></div></td>
+          <td>Flow JSON + validation report</td>
+        </tr>
+        <tr>
+          <td><code>/flows</code></td>
+          <td><span class="method-badge get">GET</span></td>
+          <td class="stage-cell-1">Stage 1</td>
+          <td><div class="agents-cell"><span class="a-pill">None (data read)</span></div></td>
+          <td>List of all DLP flows in Knowledge Base</td>
+        </tr>
+        <tr>
+          <td><code>/flows/{id}</code></td>
+          <td><span class="method-badge get">GET</span></td>
+          <td class="stage-cell-b">Both</td>
+          <td><div class="agents-cell"><span class="a-pill">None (data read)</span></div></td>
+          <td>Full flow JSON for specified DLP ID</td>
+        </tr>
+        <tr>
+          <td><code>/flows/{id}/nodes/{node_id}</code></td>
+          <td><span class="method-badge put">PUT</span></td>
+          <td class="stage-cell-1">Stage 1</td>
+          <td><div class="agents-cell"><span class="a-pill">Validation</span><span class="a-pill">Change Summary</span></div></td>
+          <td>Updated node + change summary + audit entry</td>
+        </tr>
+        <tr>
+          <td><code>/flows/{id}/promote</code></td>
+          <td><span class="method-badge post">POST</span></td>
+          <td class="stage-cell-1">Stage 1</td>
+          <td><div class="agents-cell"><span class="a-pill">Validation</span></div></td>
+          <td>Confirmation; DLP marked as active in KB</td>
+        </tr>
+        <tr>
+          <td><code>/walk</code></td>
+          <td><span class="method-badge post">POST</span></td>
+          <td class="stage-cell-2">Stage 2</td>
+          <td><div class="agents-cell"><span class="a-pill">Orchestrator</span><span class="a-pill">Triage</span><span class="a-pill">Validation</span><span class="a-pill">Execution</span><span class="a-pill">Recommendation</span><span class="a-pill">Escalation*</span></div></td>
+          <td>Recommendation JSON with action, evidence, confidence, trace</td>
+        </tr>
+        <tr>
+          <td><code>/insights</code></td>
+          <td><span class="method-badge post">POST</span></td>
+          <td class="stage-cell-b">Both</td>
+          <td><div class="agents-cell"><span class="a-pill">Insights</span></div></td>
+          <td>Answer with cited node IDs and rule references</td>
+        </tr>
+        <tr>
+          <td><code>/escalations</code></td>
+          <td><span class="method-badge get">GET</span></td>
+          <td class="stage-cell-2">Stage 2</td>
+          <td><div class="agents-cell"><span class="a-pill">None (data read)</span></div></td>
+          <td>Current escalation queue with urgency scores</td>
+        </tr>
+        <tr>
+          <td><code>/batch/score</code></td>
+          <td><span class="method-badge post">POST</span></td>
+          <td class="stage-cell-b">Both</td>
+          <td><div class="agents-cell"><span class="a-pill">Batch Scoring</span><span class="a-pill">Execution</span></div></td>
+          <td>Batch job ID; cached results ready for queue</td>
+        </tr>
+        <tr>
+          <td><code>/batch/results</code></td>
+          <td><span class="method-badge get">GET</span></td>
+          <td class="stage-cell-b">Both</td>
+          <td><div class="agents-cell"><span class="a-pill">None (data read)</span></div></td>
+          <td>Pre-scored recommendation cache for all claims</td>
+        </tr>
+        <tr>
+          <td><code>/health</code></td>
+          <td><span class="method-badge get">GET</span></td>
+          <td class="stage-cell-b">Both</td>
+          <td><div class="agents-cell"><span class="a-pill">None</span></div></td>
+          <td>Service health, LLM connectivity status, agent registry</td>
+        </tr>
+        <tr>
+          <td><code>/audit/{flow_id}</code></td>
+          <td><span class="method-badge get">GET</span></td>
+          <td class="stage-cell-1">Stage 1</td>
+          <td><div class="agents-cell"><span class="a-pill">None (data read)</span></div></td>
+          <td>Full audit trail for a DLP including all change summaries</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="font-size:12px;color:var(--gray-mid);margin-top:10px">* Escalation Agent is only triggered conditionally — when outcome is unknown or a hard validation error occurs.</p>
+</section>
+
+</main>
+
+<!-- MODAL OVERLAY -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeModalOnOverlay(event)">
+  <div class="modal" id="modalBox">
+    <div class="modal-header">
+      <h2 id="modalTitle">Agent Details</h2>
+      <button class="modal-close" onclick="closeModal()" title="Close (ESC)">&#x2715;</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<footer>
+  <strong>KP Claims Advisor — Agent Architecture v2.0</strong> &nbsp;|&nbsp; 10 Agents &nbsp;|&nbsp; 2 Stages &nbsp;|&nbsp; Backend :8002 &nbsp;|&nbsp; Frontend :5176
+</footer>
+
+<script>
+// ── TAB SWITCHING ──────────────────────────────────────────────
+function showTab(id) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  event.target.classList.add('active');
+}
+
+// ── MODAL DATA ─────────────────────────────────────────────────
+const agents = {
+  orchestrator: {
+    title: 'Orchestrator',
+    badge: 'badge-orch',
+    badgeLabel: 'Orchestrator — Stage 2',
+    llm: false,
+    desc: 'The Orchestrator is the central coordinator for all Stage 2 claim processing. It is automatically activated on every /walk API call and sequences the full pipeline: Triage → Validation → Execution (once per applicable DLP) → Recommendation → Escalation (if needed). It is never called directly by the user or the UI — it is the implicit runtime that glues all Stage 2 agents together.',
+    inputs: ['Claim payload from /walk API (claim_id, hold_codes, lob, form_type, revenue_code, dollar_amount, claim_data fields)'],
+    outputs: ['Final Recommendation JSON (action, evidence, exceptions, confidence_score, execution_traces, escalation_id if escalated)'],
+    fallback: 'The Orchestrator itself is always deterministic — it contains no LLM calls. If individual agents within the sequence fail, the Orchestrator catches the error and routes to Escalation.',
+    endpoints: ['/walk (POST) — activated automatically on every call']
+  },
+  triage: {
+    title: 'Triage Agent',
+    badge: 'badge-s2',
+    badgeLabel: 'Stage 2 — Claims Processing',
+    llm: false,
+    desc: 'The Triage Agent reads the incoming claim and determines which DLP flow(s) apply and in what order. It also flags critical edge cases that affect downstream processing: ER override scenarios, Cigna short-circuit logic, high-dollar claims (≥$50k requiring elevated review), and UB-04 Medicare form handling. The Triage Agent is 100% rule-based — it never makes an LLM call, ensuring consistent, auditable triage on every claim.',
+    inputs: ['hold_codes (array)', 'lob (line of business)', 'form_type (CMS-1500 / UB-04)', 'revenue_code', 'dollar_amount', 'payer_id'],
+    outputs: ['applicable_dlps (ordered list of DLP IDs)', 'edge_flags (er_override, cigna_short_circuit, high_dollar, ub04_medicare)', 'triage_reason (text explanation)'],
+    fallback: 'Always deterministic. No fallback needed — this agent has no LLM dependency.',
+    endpoints: ['/walk (POST) — first step inside Orchestrator sequence']
+  },
+  validation: {
+    title: 'Validation Agent',
+    badge: 'badge-both',
+    badgeLabel: 'Both Stages',
+    llm: false,
+    desc: 'The Validation Agent operates in two distinct modes. In Stage 1, it validates the structural integrity of a DLP flow JSON: checking for dangling branches (nodes with no parent), missing terminal nodes, and decision nodes with fewer than 2 edges. In Stage 2, it validates incoming claim data: required fields present, date logic consistent (service date not in future, not before birth date), and all numeric fields parseable. Hard errors in either mode trigger immediate escalation or block promotion.',
+    inputs: ['Stage 1: flow JSON object', 'Stage 2: claim_data dict (all fields from /walk payload)'],
+    outputs: ['is_valid (boolean)', 'errors (list of hard errors — block processing)', 'warnings (list of soft issues — log but continue)', 'validation_mode (structure | claim_data)'],
+    fallback: 'Always deterministic. Pure rule-checking with no LLM dependency in either mode.',
+    endpoints: ['/upload (POST) — Stage 1 after extraction', '/flows/{id}/nodes/{node_id} (PUT) — Stage 1 on edit', '/flows/{id}/promote (POST) — Stage 1 before promotion', '/walk (POST) — Stage 2 after triage']
+  },
+  extraction: {
+    title: 'Extraction Agent',
+    badge: 'badge-s1',
+    badgeLabel: 'Stage 1 — DLP Catalyst',
+    llm: true,
+    desc: 'The Extraction Agent converts a raw DLP PDF into a structured, machine-readable flow JSON. It runs a deliberate multi-turn LLM loop: Pass 1 extracts the initial set of nodes and edges from the PDF text. Pass 2 performs a self-review — the LLM examines its own output and checks for coverage gaps, missing denial codes, overlooked sub-scenarios, and incomplete branching logic. Pass 3 revises and commits the final node set based on the self-review findings. If no LLM API key is available, the agent falls back to a single-pass rule-based pdf_parser that extracts nodes deterministically but with lower fidelity.',
+    inputs: ['PDF file (binary)', 'dlp_name (string)', 'lob (string)', 'uploader_id'],
+    outputs: ['flow_json (nodes array, edges array, metadata)', 'extraction_summary (stats: node count, edge count, denial codes found)', 'self_review_notes (what was revised between passes)'],
+    fallback: 'Falls back to single-pass deterministic pdf_parser if LLM is unavailable. Output quality is lower but structurally valid.',
+    endpoints: ['/upload (POST) — Stage 1 only']
+  },
+  execution: {
+    title: 'Execution Agent',
+    badge: 'badge-s2',
+    badgeLabel: 'Stage 2 — Claims Processing',
+    llm: true,
+    desc: 'The Execution Agent wraps the core deterministic flow engine and walks the DLP graph one node at a time, evaluating each decision branch against the claim data. For the vast majority of nodes, branch selection is fully deterministic — the evaluator matches claim data fields to branch conditions. The LLM is only invoked when no evaluator match can be found for a given branch (an "ambiguous branch"), and even then only for a single-turn judgment. The agent returns a complete execution path and trace log that is consumed by the Recommendation Agent.',
+    inputs: ['dlp_flow_json (the full graph)', 'claim_data (validated)', 'edge_flags (from Triage)'],
+    outputs: ['execution_path (ordered list of node IDs visited)', 'outcome (approved | denied | unknown | escalate)', 'trace (list of branch decisions with reasoning)', 'ambiguous_branches (list — any branches resolved by LLM)'],
+    fallback: 'If LLM is unavailable on an ambiguous branch, the agent marks outcome as "unknown" and sets a flag for the Escalation Agent rather than guessing.',
+    endpoints: ['/walk (POST) — called once per applicable DLP in Orchestrator sequence']
+  },
+  recommendation: {
+    title: 'Recommendation Agent',
+    badge: 'badge-s2',
+    badgeLabel: 'Stage 2 — Claims Processing',
+    llm: true,
+    desc: 'After all DLP executions complete, the Recommendation Agent synthesises the combined traces into a human-readable response for the examiner. It produces: an action statement (what the examiner should do), an evidence list (which nodes / rules support the action), a list of exceptions applied (ER override, Cigna short-circuit etc.), and a confidence score (high / medium / low) based on whether any LLM ambiguous-branch resolution occurred and how many traces converge on the same outcome. Uses LLM if a key is available for richer narrative; falls back to a deterministic template renderer.',
+    inputs: ['execution_results (list of outcomes + traces from all DLPs)', 'edge_flags (from Triage)', 'claim_data (for context)'],
+    outputs: ['action (string — what to do)', 'evidence (list of rule/node citations)', 'exceptions_applied (list)', 'confidence_score (high | medium | low)', 'confidence_rationale (string)'],
+    fallback: 'Deterministic template renderer produces a structured but narrative-free recommendation without LLM. Full functionality, reduced readability.',
+    endpoints: ['/walk (POST) — final step before response is returned']
+  },
+  escalation: {
+    title: 'Escalation Agent',
+    badge: 'badge-esc',
+    badgeLabel: 'Escalation — Triggered Conditionally',
+    llm: false,
+    desc: 'The Escalation Agent is triggered when either a hard validation error occurs (bad claim data that cannot be auto-corrected) or when the Execution Agent returns outcome = "unknown" (no branch in any DLP resolves the claim). The agent scores urgency on a 0–100 scale based on: dollar amount (≥$50k adds 40 points), LOB (Medicare/Medicaid adds 20), ER codes present (adds 25), multi-hold claims (adds 15). Based on the score and hold codes, it routes the claim to the appropriate specialist review queue and writes the entry to the in-memory escalation store.',
+    inputs: ['claim_data', 'validation_errors (if any)', 'execution_result (if outcome=unknown)', 'edge_flags', 'dollar_amount'],
+    outputs: ['escalation_id (UUID)', 'urgency_score (0-100)', 'assigned_queue (auth-review | cob-review | duplicate-review | pricing-review | general-review)', 'escalation_reason (text)'],
+    fallback: 'Always deterministic — scoring formula and queue routing are pure rule-based logic with no LLM.',
+    endpoints: ['/walk (POST) — triggered conditionally inside Orchestrator', '/escalations (GET) — read escalation queue']
+  },
+  changesummary: {
+    title: 'Change Summary Agent',
+    badge: 'badge-s1',
+    badgeLabel: 'Stage 1 — DLP Catalyst',
+    llm: true,
+    desc: 'The Change Summary Agent is triggered automatically every time a reviewer edits a node in the DLP flow during Stage 1 review. It receives the before and after state of the node and uses an LLM to generate three things: (1) a one-sentence plain-language summary of what changed, (2) a downstream impact assessment — which claim outcomes could be affected by this change and how, (3) a risk level classification (low / medium / high) based on whether the change affects terminal outcomes, high-dollar pathways, or denial logic. The output is attached to the audit trail entry for that edit.',
+    inputs: ['node_before (previous node state)', 'node_after (new node state)', 'flow_context (surrounding nodes for impact analysis)', 'editor_id', 'edit_timestamp'],
+    outputs: ['summary (one sentence)', 'downstream_impact (text — which outcomes could be affected)', 'risk_level (low | medium | high)', 'risk_rationale (text)'],
+    fallback: 'Falls back to a deterministic diff summary (field-level changes listed) if LLM is unavailable. Risk level defaults to "medium" in fallback mode.',
+    endpoints: ['/flows/{id}/nodes/{node_id} (PUT) — triggered on every node edit']
+  },
+  insights: {
+    title: 'Insights Agent',
+    badge: 'badge-both',
+    badgeLabel: 'Both Stages — On-demand',
+    llm: true,
+    desc: 'The Insights Agent provides RAG-powered Q&A over the DLP Knowledge Base. When a user asks a question (e.g., "What happens if revenue code 0450 appears on a UB-04 with hold code 21?"), the agent: (1) builds or queries a keyword index over all active flow JSONs, (2) retrieves the top-5 most relevant node chunks using BM25-style keyword matching, (3) passes the retrieved context and the question to the LLM, (4) returns an answer with explicit citations to node IDs and rule references. Available in both stages — BAs use it during review, examiners use it during claim adjudication.',
+    inputs: ['question (natural language string)', 'context_filters (optional — filter by lob, dlp_id)', 'top_k (default: 5)'],
+    outputs: ['answer (text)', 'citations (list of {node_id, rule_reference, excerpt})', 'source_dlps (list of DLP IDs referenced)'],
+    fallback: 'Falls back to returning the raw top-5 node excerpts without LLM synthesis if LLM is unavailable. Less readable but still actionable.',
+    endpoints: ['/insights (POST) — both stages, on-demand']
+  },
+  batchscoring: {
+    title: 'Batch Scoring Agent',
+    badge: 'badge-both',
+    badgeLabel: 'Both Stages — On-demand',
+    llm: false,
+    desc: 'The Batch Scoring Agent pre-processes the entire claim queue through their applicable DLP flows and caches the resulting recommendations. In production, this would run nightly so that when an examiner opens their queue in the morning, every claim already has a pre-computed recommendation ready to display instantly — eliminating the wait time for on-demand /walk processing. The agent uses the same deterministic Execution Agent pipeline internally and stores results indexed by claim_id. On-demand trigger available via /batch/score for manual or scheduled runs.',
+    inputs: ['claim_ids (list — if omitted, processes all pending claims)', 'force_refresh (boolean — re-score already-cached claims)'],
+    outputs: ['job_id (UUID for tracking)', 'processed_count', 'cached_count', 'error_count', 'results_available_at (/batch/results endpoint)'],
+    fallback: 'Always deterministic — uses the same deterministic Execution Agent pipeline (no LLM calls in batch mode to control cost and latency).',
+    endpoints: ['/batch/score (POST) — trigger batch run', '/batch/results (GET) — retrieve cached recommendations']
+  }
+};
+
+function openModal(key) {
+  const a = agents[key];
+  if (!a) return;
+  document.getElementById('modalTitle').textContent = a.title;
+  const llmHtml = a.llm
+    ? '<div class="llm-indicator llm-yes">Uses LLM (with fallback chain)</div>'
+    : '<div class="llm-indicator llm-no">Always Deterministic — No LLM</div>';
+  const inputsHtml = a.inputs.map(i => `<li>${i}</li>`).join('');
+  const outputsHtml = a.outputs.map(o => `<li>${o}</li>`).join('');
+  const endpointsHtml = a.endpoints.map(e => `<span class="endpoint-pill">${e}</span>`).join('');
+  document.getElementById('modalBody').innerHTML = `
+    <span class="modal-badge agent-stage-badge ${a.badge}">${a.badgeLabel}</span>
+    ${llmHtml}
+    <div class="modal-section">
+      <h4>What This Agent Does</h4>
+      <p>${a.desc}</p>
+    </div>
+    <div class="modal-section">
+      <h4>Inputs</h4>
+      <ul>${inputsHtml}</ul>
+    </div>
+    <div class="modal-section">
+      <h4>Outputs</h4>
+      <ul>${outputsHtml}</ul>
+    </div>
+    <div class="modal-section">
+      <h4>Fallback Behavior</h4>
+      <p>${a.fallback}</p>
+    </div>
+    <div class="modal-section">
+      <h4>API Endpoints That Trigger This Agent</h4>
+      <div class="endpoint-pills">${endpointsHtml}</div>
+    </div>`;
+  document.getElementById('modalOverlay').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+function closeModalOnOverlay(e) {
+  if (e.target === document.getElementById('modalOverlay')) closeModal();
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+// Stagger flow dot animations
+document.querySelectorAll('.flow-line .dot').forEach((d, i) => {
+  d.style.animationDelay = (i * 0.3) + 's';
+});
+</script>
+</body>
+</html>

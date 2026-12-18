@@ -1,0 +1,3084 @@
+{
+  "rule_set_name": "CLH27 assembled flow",
+  "rule_set_id": "CLH27",
+  "description": "CLH27 NDC Drug Code pricing review flow. Covers pre-checks, California and MOC NDC pricing, AWP calculation, RED BOOK lookup, and claim adjudication.",
+  "nodes": {
+    "all||preamble_preamble_pre_checks_d77015__start_preamble_pre_checks": {
+      "id": "all||preamble_preamble_pre_checks_d77015__start_preamble_pre_checks",
+      "label": "Begin CLH27 pre-checks",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "common",
+      "description": "Begin the pre-checks for claims pended with CLH27 for National Drug Code pricing review.",
+      "inputs": [],
+      "function": {
+        "name": "",
+        "description": "",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||preamble_preamble_pre_checks_d77015__is_moc_claim"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "preamble",
+      "level": "claim"
+    },
+    "all||preamble_preamble_pre_checks_d77015__is_moc_claim": {
+      "id": "all||preamble_preamble_pre_checks_d77015__is_moc_claim",
+      "label": "Is this a Markets Outside California claim?",
+      "type": "decision",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Determine whether the Markets Outside California note applies before applying the EDI CED14 pre-check.",
+      "inputs": [
+        {
+          "name": "claim_market",
+          "description": "the claim market",
+          "source_path": "claim_header.market_or_region",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "",
+        "description": "Yes if the claim is in a Markets Outside California market; otherwise No.",
+        "language": "python",
+        "expression": "'Yes' if claim_market else 'No'",
+        "return_type": "str"
+      },
+      "branches": [
+        {
+          "output": "Yes",
+          "description": "Markets Outside California claim",
+          "when": "result == \"Yes\"",
+          "next": "all||preamble_preamble_pre_checks_d77015__is_edi_claim_denying_with_ced1"
+        },
+        {
+          "output": "No",
+          "description": "Not a Markets Outside California claim",
+          "when": "default",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__start_ndc_pricing"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "preamble",
+      "level": "claim"
+    },
+    "all||preamble_preamble_pre_checks_d77015__is_edi_claim_denying_with_ced1": {
+      "id": "all||preamble_preamble_pre_checks_d77015__is_edi_claim_denying_with_ced1",
+      "label": "Is this an EDI claim denying with CED14?",
+      "type": "decision",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Check whether the Markets Outside California exception-handling rule applies to this electronic claim.",
+      "inputs": [
+        {
+          "name": "claim_was_submitted_electronically",
+          "description": "whether the claim was submitted electronically",
+          "source_path": "claim_header.claim_submission_type",
+          "type": "str"
+        },
+        {
+          "name": "denial_code_ced14_is_present",
+          "description": "whether denial code CED14 is present",
+          "source_path": "claim_adjudication_results.denial_code",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "",
+        "description": "Yes if the claim was submitted by electronic data interchange and is denying with CED14; otherwise No.",
+        "language": "python",
+        "expression": "'Yes' if claim_was_submitted_electronically else 'No'",
+        "return_type": "str"
+      },
+      "branches": [
+        {
+          "output": "Yes",
+          "description": "EDI claim denying with CED14",
+          "when": "result == \"Yes\"",
+          "next": "all||preamble_preamble_pre_checks_d77015__has_ced38_or_cei05_exception"
+        },
+        {
+          "output": "No",
+          "description": "Not an EDI claim denying with CED14",
+          "when": "default",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__start_ndc_pricing"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "preamble",
+      "level": "claim"
+    },
+    "all||preamble_preamble_pre_checks_d77015__has_ced38_or_cei05_exception": {
+      "id": "all||preamble_preamble_pre_checks_d77015__has_ced38_or_cei05_exception",
+      "label": "Does the service line have the CED38 or CEI05 exception?",
+      "type": "decision",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Check whether the CED14 denial pre-check is overridden because the service line also has the listed exception code or information code.",
+      "inputs": [
+        {
+          "name": "service_line_was_denied_with_ced38",
+          "description": "whether the service line was denied with CED38",
+          "source_path": "service_line_adjudication_results.denial_code",
+          "type": "str"
+        },
+        {
+          "name": "service_line_has_information_code_cei05",
+          "description": "whether the service line has information code CEI05",
+          "source_path": "service_line_adjudication_results.information_code",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "",
+        "description": "Yes if the service line was denied with CED38 or has information code CEI05; otherwise No.",
+        "language": "python",
+        "expression": "'Yes' if service_line_was_denied_with_ced38 else 'No'",
+        "return_type": "str"
+      },
+      "branches": [
+        {
+          "output": "Yes",
+          "description": "CED38 or CEI05 exception applies",
+          "when": "result == \"Yes\"",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__start_ndc_pricing"
+        },
+        {
+          "output": "No",
+          "description": "No CED38 or CEI05 exception",
+          "when": "default",
+          "next": "all||preamble_preamble_pre_checks_d77015__resolve_clh27_and_allow_ced14_"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "preamble",
+      "level": "line"
+    },
+    "all||preamble_preamble_pre_checks_d77015__resolve_clh27_and_allow_ced14_": {
+      "id": "all||preamble_preamble_pre_checks_d77015__resolve_clh27_and_allow_ced14_",
+      "label": "Resolve CLH27 and allow the CED14 denial",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "For a Markets Outside California EDI claim denying with CED14 that does not meet the CED38 or CEI05 exception, resolve the CLH27 pend and allow the claim to continue denying with CED14.",
+      "inputs": [
+        {
+          "name": "clh27_pend_status",
+          "description": "CLH27 pend status",
+          "source_path": "claim_adjudication_results.pend_code",
+          "type": "str"
+        },
+        {
+          "name": "ced14_denial_status",
+          "description": "CED14 denial status",
+          "source_path": "claim_adjudication_results.denial_code",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "resolve_pend_and_continue_denial",
+        "description": "Resolve the CLH27 pend when the claim is an EDI claim denying with CED14 and no service line exception for CED38 or CEI05 applies.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "clh27__handoff_gen_normal_adjudication_with"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "preamble",
+      "level": "claim"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__start_ndc_pricing": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__start_ndc_pricing",
+      "label": "Begin NDC pricing for CLH27",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "common",
+      "description": "Begin the task to price claim service lines that require National Drug Code (NDC) pricing for hold CLH27.",
+      "inputs": [],
+      "function": {
+        "name": "start",
+        "description": "",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__gather_clh27_worklist"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "preamble",
+      "level": "claim"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__gather_clh27_worklist": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__gather_clh27_worklist",
+      "label": "Gather all service lines that need CLH27 NDC pricing review",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "common",
+      "description": "Create a worklist of all medication or NDC-related service lines that must be reviewed for CLH27. Each line starts as pending until it is priced, denied, routed to another pricing method, or confirmed as auto-priced.",
+      "inputs": [
+        {
+          "name": "service_lines_pending_clh27_or_identified_for_ndc_pricing",
+          "description": "service lines pending CLH27 or identified for NDC pricing",
+          "source_path": "claim_service_lines_and_claim_holds.clh27_hold_and_medication_service_line_details",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "worklist_create",
+        "description": "Include every service line that is pending CLH27 or otherwise identified by the claim as needing NDC drug pricing review.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__which_market_initial_review"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 1 - Review NDC Drug Pricing note or medication service lines",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__which_market_initial_review": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__which_market_initial_review",
+      "label": "Which market applies for the initial NDC review?",
+      "type": "decision",
+      "scope": "in_scope",
+      "market_scope": "common",
+      "description": "Route the claim to the correct initial review path based on whether it is a California claim or a market outside California.",
+      "inputs": [
+        {
+          "name": "claim_market",
+          "description": "claim market",
+          "source_path": "claim_header.market_or_region",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "",
+        "description": "California claims follow the NDC Drug Pricing note path. Markets outside California follow the medication service line review path.",
+        "language": "python",
+        "expression": "claim_market",
+        "return_type": "str"
+      },
+      "branches": [
+        {
+          "output": "California",
+          "description": "California",
+          "when": "result == \"California\"",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__review_california_ndc_drug_pri"
+        },
+        {
+          "output": "Market outside California",
+          "description": "MOC",
+          "when": "default",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__review_moc_medication_service_"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 1 - Review NDC Drug Pricing note or medication service lines",
+      "level": "claim"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__review_california_ndc_drug_pri": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__review_california_ndc_drug_pri",
+      "label": "Review the most recent California NDC Drug Pricing note",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Review the claim note type NDC Drug Pricing and use the most recent note if more than one is present.",
+      "inputs": [
+        {
+          "name": "ndc_drug_pricing_note_instructions_and_listed_service_lines",
+          "description": "NDC Drug Pricing note instructions and listed service lines",
+          "source_path": "claim_notes.ndc_drug_pricing_note",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "claim_note_review",
+        "description": "Use the most recent NDC Drug Pricing note and identify the listed service lines for CLH27 review.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__california_prd06_api02_present"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "llm",
+      "agent_instructions": "Read all claim notes with note type NDC Drug Pricing. If more than one exists, use the most recent note. Identify the service line numbers and any instructions about AWP pricing or NDC review.",
+      "from_step": "Step 1 - Review NDC Drug Pricing note or medication service lines",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__california_prd06_api02_present": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__california_prd06_api02_present",
+      "label": "Do California note-listed lines have PRD06 or API02?",
+      "type": "decision",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Check whether any service line listed in the NDC Drug Pricing note has denial code PRD06 or API02.",
+      "inputs": [
+        {
+          "name": "prd06_or_api02_on_service_lines_listed_in_the_ndc_drug_pricing_n",
+          "description": "PRD06 or API02 on service lines listed in the NDC Drug Pricing note",
+          "source_path": "service_line_adjudication_details.line_denial_or_edit_codes",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "",
+        "description": "Yes if PRD06 or API02 is present on a service line listed in the NDC Drug Pricing note; otherwise No.",
+        "language": "python",
+        "expression": "'Yes' if prd06_or_api02_on_service_lines_listed_in_the_ndc_drug_pricing_n else 'No'",
+        "return_type": "str"
+      },
+      "branches": [
+        {
+          "output": "Yes",
+          "description": "PRD06 or API02 present",
+          "when": "result == \"Yes\"",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__clear_california_prd06_api02"
+        },
+        {
+          "output": "No",
+          "description": "No PRD06 or API02 present",
+          "when": "default",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__california_claim_submission_ty"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 1 - Review NDC Drug Pricing note or medication service lines",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__clear_california_prd06_api02": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__clear_california_prd06_api02",
+      "label": "Clear PRD06 and API02 from the California note-listed lines",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Clear PRD06 and API02 from the applicable service lines and continue following the NDC Drug Pricing note for AWP pricing review.",
+      "inputs": [
+        {
+          "name": "service_lines_with_prd06_or_api02",
+          "description": "service lines with PRD06 or API02",
+          "source_path": "service_line_adjudication_details.line_denial_or_edit_codes",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "line_code_clear",
+        "description": "Clear PRD06 and API02 only from service lines listed in the NDC Drug Pricing note.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__california_claim_submission_ty"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 1 - Review NDC Drug Pricing note or medication service lines",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__california_claim_submission_ty": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__california_claim_submission_ty",
+      "label": "Is the California claim EDI or paper?",
+      "type": "decision",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Route California claims to the EDI HCPCS Z7610 review path or the paper claim NDC entry path.",
+      "inputs": [
+        {
+          "name": "claim_submission_type",
+          "description": "claim submission type",
+          "source_path": "claim_header.edi_or_paper_indicator",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "",
+        "description": "EDI claims follow the HCPCS Z7610 review. Paper claims follow the scanned claim form NDC review.",
+        "language": "python",
+        "expression": "claim_submission_type",
+        "return_type": "str"
+      },
+      "branches": [
+        {
+          "output": "EDI",
+          "description": "EDI claim",
+          "when": "result == \"EDI\"",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__review_california_edi_z7610_li"
+        },
+        {
+          "output": "Paper",
+          "description": "",
+          "when": "default",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__find_california_paper_ndc"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 2 - Review EDI claims for HCPCS Z7610",
+      "level": "claim"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__review_california_edi_z7610_li": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__review_california_edi_z7610_li",
+      "label": "Review California EDI lines for HCPCS Z7610",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Review the NDC Drug Pricing note and the service lines to determine whether any EDI service lines have HCPCS Z7610.",
+      "inputs": [
+        {
+          "name": "hcpcs_z7610_service_lines_and_ndc_information",
+          "description": "HCPCS Z7610 service lines and NDC information",
+          "source_path": "service_lines_and_ndc_drug_pricing_note.hcpcs_code_and_ndc_field",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "service_line_review",
+        "description": "Review HCPCS Z7610 lines because the code may represent NDC drugs or non-NDC supplies or items.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__california_z7610_ndc_status"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 2 - Review EDI claims for HCPCS Z7610",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__california_z7610_ndc_status": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__california_z7610_ndc_status",
+      "label": "For California HCPCS Z7610 lines, is an NDC billed?",
+      "type": "decision",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Determine whether each HCPCS Z7610 service line was billed with an NDC or without an NDC.",
+      "inputs": [
+        {
+          "name": "ndc_on_hcpcs_z7610_service_line",
+          "description": "NDC on HCPCS Z7610 service line",
+          "source_path": "service_line.ndc_field",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "",
+        "description": "If the Z7610 line has an NDC, AWP pricing review is required. If the Z7610 line has no NDC, price the line at $0.01 per unit.",
+        "language": "python",
+        "expression": "ndc_on_hcpcs_z7610_service_line",
+        "return_type": "str"
+      },
+      "branches": [
+        {
+          "output": "Z7610 line billed with an NDC",
+          "description": "NDC present",
+          "when": "result == \"Z7610 line billed with an NDC\"",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__price_california_z7610_at_one_"
+        },
+        {
+          "output": "Z7610 line billed without an NDC",
+          "description": "NDC missing",
+          "when": "default",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__mark_california_z7610_for_awp_"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 2 - Review EDI claims for HCPCS Z7610",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__mark_california_z7610_for_awp_": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__mark_california_z7610_for_awp_",
+      "label": "Keep California Z7610 lines with an NDC on the AWP pricing worklist",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Mark HCPCS Z7610 lines billed with an NDC as still requiring AWP pricing review.",
+      "inputs": [
+        {
+          "name": "z7610_line_with_ndc",
+          "description": "Z7610 line with NDC",
+          "source_path": "service_line.hcpcs_code_and_ndc_field",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "worklist_update",
+        "description": "A Z7610 line billed with an NDC remains pending for AWP pricing review.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__california_ced38_cei05_present"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 2 - Review EDI claims for HCPCS Z7610",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__price_california_z7610_at_one_": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__price_california_z7610_at_one_",
+      "label": "Price California Z7610 lines without an NDC at $0.01 per unit",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Price each California HCPCS Z7610 service line that was billed without an NDC at one cent per unit and record the line as handled on the CLH27 worklist.",
+      "inputs": [
+        {
+          "name": "units_billed_on_the_z7610_service_line",
+          "description": "units billed on the Z7610 service line",
+          "source_path": "service_line.units",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "line_price_override",
+        "description": "Allowed amount = $0.01 x units. Apply this only to California HCPCS Z7610 lines billed without an NDC.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__california_ced38_cei05_present"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 2 - Review EDI claims for HCPCS Z7610",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__california_ced38_cei05_present": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__california_ced38_cei05_present",
+      "label": "Did California medication lines deny with CED38 or have CEI05?",
+      "type": "decision",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Check whether Tapestry replicated medication service lines because of CED38 or CEI05 and omitted the NDCs on the new lines.",
+      "inputs": [
+        {
+          "name": "ced38_denial_or_cei05_information_code_on_medication_service_lin",
+          "description": "CED38 denial or CEI05 information code on medication service lines",
+          "source_path": "service_line_adjudication_details.line_denial_and_information_codes",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "",
+        "description": "Yes if the service line was denied with CED38 or has information code CEI05; otherwise No.",
+        "language": "python",
+        "expression": "'Yes' if ced38_denial_or_cei05_information_code_on_medication_service_lin else 'No'",
+        "return_type": "str"
+      },
+      "branches": [
+        {
+          "output": "Yes",
+          "description": "CED38 or CEI05 present",
+          "when": "result == \"Yes\"",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__copy_ndcs_to_california_replic"
+        },
+        {
+          "output": "No",
+          "description": "",
+          "when": "default",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__review_california_family_plann"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 2 - Review EDI claims for HCPCS Z7610",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__copy_ndcs_to_california_replic": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__copy_ndcs_to_california_replic",
+      "label": "Copy NDCs to California replicated medication lines and resolve CED14",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Copy the NDCs from the original medication service lines to the new replicated service lines Tapestry created, enter the NDCs in the NDC field, and resolve CED14.",
+      "inputs": [
+        {
+          "name": "original_medication_line_ndcs_and_replicated_medication_lines",
+          "description": "original medication line NDCs and replicated medication lines",
+          "source_path": "service_lines.original_ndc_field_and_new_replicated_line_ndc_field",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "line_ndc_update",
+        "description": "Copy each original medication line NDC to its corresponding replicated line and resolve CED14 after the NDC is entered.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__review_california_family_plann"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 2 - Review EDI claims for HCPCS Z7610",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__find_california_paper_ndc": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__find_california_paper_ndc",
+      "label": "Find NDC, quantity, and units on the California paper claim",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Review the scanned UB or CMS claim form for the NDC, quantity, and units.",
+      "inputs": [
+        {
+          "name": "ndc_quantity_and_units_on_the_scanned_claim_form",
+          "description": "NDC, quantity, and units on the scanned claim form",
+          "source_path": "scanned_ub_or_cms_claim_form.ndc_quantity_and_unit_information",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "claim_image_review",
+        "description": "Use the scanned paper claim form as the source for the NDC, quantity, and units.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__california_paper_ndc_found"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "llm",
+      "agent_instructions": "Inspect the scanned UB or CMS form and identify the NDC, the quantity, and the unit of measure shown next to the medication line.",
+      "from_step": "Step 3 - Find NDC for paper claims",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__california_paper_ndc_found": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__california_paper_ndc_found",
+      "label": "Was the NDC found on the California paper claim?",
+      "type": "decision",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Determine whether the paper claim image contains an NDC that can be entered for the service line.",
+      "inputs": [
+        {
+          "name": "ndc_from_the_scanned_paper_claim",
+          "description": "NDC from the scanned paper claim",
+          "source_path": "scanned_ub_or_cms_claim_form.ndc",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "",
+        "description": "Yes if a usable NDC is found or can be converted from an 11-digit NDC; otherwise No.",
+        "language": "python",
+        "expression": "'Yes' if ndc_from_the_scanned_paper_claim else 'No'",
+        "return_type": "str"
+      },
+      "branches": [
+        {
+          "output": "Yes",
+          "description": "NDC found",
+          "when": "result == \"Yes\"",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__convert_and_enter_california_p"
+        },
+        {
+          "output": "No",
+          "description": "NDC not found",
+          "when": "default",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__california_missing_paper_ndc_c"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "hybrid",
+      "agent_instructions": "Confirm whether the scanned claim includes an NDC. If it has 11 digits, apply the conversion rules before deciding that the NDC is not usable.",
+      "from_step": "Step 3 - Find NDC for paper claims",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__convert_and_enter_california_p": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__convert_and_enter_california_p",
+      "label": "Convert any 11-digit California paper NDC, enter it, and resolve CED14",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "If the paper NDC has 11 digits, convert it to 10 digits using the DLP rules, enter the NDC, quantity, and units into the service line, and resolve CED14.",
+      "inputs": [
+        {
+          "name": "paper_claim_ndc_quantity_and_units",
+          "description": "paper claim NDC, quantity, and units",
+          "source_path": "scanned_ub_or_cms_claim_form.ndc_quantity_and_units",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "line_ndc_update",
+        "description": "If the NDC has 11 digits and begins with 0, drop the first 0 and format as 4-4-2. If the NDC has 11 digits and begins with 1 through 9, drop the 0 in the sixth position and format as 5-3-2. If there is no 0 in the sixth position, try omitting the 0 from the last segment and format as 5-4-1. Enter the converted NDC, quantity, and units, then resolve CED14.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__review_california_family_plann"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 3 - Find NDC for paper claims",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__california_missing_paper_ndc_c": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__california_missing_paper_ndc_c",
+      "label": "Which California paper line category is missing an NDC?",
+      "type": "decision",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Apply the correct missing-NDC handling based on the HCPCS and revenue code of the California paper service line.",
+      "inputs": [
+        {
+          "name": "hcpcs_code_and_revenue_code_for_the_line_missing_an_ndc",
+          "description": "HCPCS code and revenue code for the line missing an NDC",
+          "source_path": "service_line.hcpcs_code_and_revenue_code",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "",
+        "description": "Medication lines other than HCPCS Z7610 receive CED14. HCPCS Z7610 with revenue code 250 through 259 receives CED14. HCPCS Z7610 with revenue code 270 through 279 is priced at $0.01 per unit.",
+        "language": "python",
+        "expression": "hcpcs_code_and_revenue_code_for_the_line_missing_an_ndc",
+        "return_type": "str"
+      },
+      "branches": [
+        {
+          "output": "Medication line other than HCPCS Z7610",
+          "description": "Not Z7610",
+          "when": "result == \"Medication line other than HCPCS Z7610\"",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__apply_ced14_to_california_miss"
+        },
+        {
+          "output": "HCPCS Z7610 with revenue code 250 through 259",
+          "description": "Z7610 revenue 250-259",
+          "when": "result == \"HCPCS Z7610 with revenue code 250 through 259\"",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__apply_ced14_to_california_miss"
+        },
+        {
+          "output": "HCPCS Z7610 with revenue code 270 through 279",
+          "description": "Z7610 revenue 270-279",
+          "when": "default",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__price_california_z7610_at_one_"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 3 - Find NDC for paper claims",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__apply_ced14_to_california_miss": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__apply_ced14_to_california_miss",
+      "label": "Apply CED14 to the California paper line missing an NDC",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Apply CED14 to each applicable California paper service line when no usable NDC can be located.",
+      "inputs": [
+        {
+          "name": "service_line_missing_a_usable_ndc",
+          "description": "service line missing a usable NDC",
+          "source_path": "service_line_and_scanned_claim_form.ndc_status",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "line_code_apply",
+        "description": "Apply CED14 to medication lines other than HCPCS Z7610 and to HCPCS Z7610 lines with revenue code 250 through 259 when the NDC is missing.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__review_california_family_plann"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 3 - Find NDC for paper claims",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__review_california_family_plann": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__review_california_family_plann",
+      "label": "Which California Family Planning handling applies?",
+      "type": "decision",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Identify whether California service lines are Family Planning services and, if so, how they must be handled before NDC pricing continues.",
+      "inputs": [
+        {
+          "name": "family_planning_status_hcpcs_code_and_california_line_of_busines",
+          "description": "Family Planning status, HCPCS code, and California line of business",
+          "source_path": "service_line_and_claim_header.service_category_hcpcs_code_and_line_of_business",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "",
+        "description": "HCPCS J3490 Family Planning services are auto-priced by Tapestry and must not be overridden. Other Family Planning services do not follow the NDC Drug Pricing note and must follow the applicable California Family Planning pricing instructions. Non-Family Planning services continue with NDC pricing.",
+        "language": "python",
+        "expression": "family_planning_status_hcpcs_code_and_california_line_of_busines",
+        "return_type": "str"
+      },
+      "branches": [
+        {
+          "output": "Family Planning HCPCS J3490",
+          "description": "J3490 Family Planning",
+          "when": "result == \"Family Planning HCPCS J3490\"",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__mark_family_planning_j3490_aut"
+        },
+        {
+          "output": "Other Family Planning service",
+          "description": "",
+          "when": "result == \"Other Family Planning service\"",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__california_family_planning_lob"
+        },
+        {
+          "output": "Not a Family Planning service",
+          "description": "",
+          "when": "default",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__remaining_lines_need_ndc_prici"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "hybrid",
+      "agent_instructions": "Review the service description, HCPCS code, claim note, and line of business. Select the Family Planning branch only when the service is a Family Planning service. Use the J3490 branch only for HCPCS J3490 Family Planning lines.",
+      "from_step": "Step 4 - Review Family Planning services",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__mark_family_planning_j3490_aut": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__mark_family_planning_j3490_aut",
+      "label": "Leave California Family Planning HCPCS J3490 auto-priced",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Do not override Tapestry's auto-pricing for California Family Planning HCPCS J3490 service lines. Mark those lines as handled on the CLH27 worklist.",
+      "inputs": [
+        {
+          "name": "family_planning_hcpcs_j3490_line_and_tapestry_pricing",
+          "description": "Family Planning HCPCS J3490 line and Tapestry pricing",
+          "source_path": "service_line.hcpcs_code_and_current_allowed_amount",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "worklist_update",
+        "description": "HCPCS J3490 is auto-priced by Tapestry for Family Planning. Do not override the pricing.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__remaining_lines_need_ndc_prici"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 4 - Review Family Planning services",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__california_family_planning_lob": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__california_family_planning_lob",
+      "label": "Is the California Family Planning line CCA or TPMG?",
+      "type": "decision",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Route other California Family Planning services to the applicable pricing instruction source.",
+      "inputs": [
+        {
+          "name": "california_line_of_business",
+          "description": "California line of business",
+          "source_path": "claim_header.line_of_business",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "",
+        "description": "CCA lines use the California Medi-Cal Family Planning and Sensitive Services instructions. TPMG lines use the Family Planning job aid.",
+        "language": "python",
+        "expression": "california_line_of_business",
+        "return_type": "str"
+      },
+      "branches": [
+        {
+          "output": "CCA",
+          "description": "CCA",
+          "when": "result == \"CCA\"",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__handle_cca_family_planning_out"
+        },
+        {
+          "output": "TPMG",
+          "description": "TPMG",
+          "when": "default",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__handle_tpmg_family_planning_ou"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 4 - Review Family Planning services",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__handle_cca_family_planning_out": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__handle_cca_family_planning_out",
+      "label": "Handle CCA Family Planning service outside the NDC Drug Pricing note",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Do not follow the NDC Drug Pricing note for the CCA Family Planning service. Price or route it according to California: Medi-Cal Family Planning and Sensitive Services.",
+      "inputs": [
+        {
+          "name": "cca_family_planning_service_line",
+          "description": "CCA Family Planning service line",
+          "source_path": "service_line_and_claim_header.service_category_and_line_of_business",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "family_planning_pricing",
+        "description": "For CCA Family Planning services other than HCPCS J3490, do not use the NDC Drug Pricing note.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__remaining_lines_need_ndc_prici"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "llm",
+      "agent_instructions": "Confirm the line is a CCA Family Planning service that is not HCPCS J3490. Follow the referenced California Medi-Cal Family Planning and Sensitive Services instructions to determine the line disposition, then mark the line handled for CLH27.",
+      "from_step": "Step 4 - Review Family Planning services",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__handle_tpmg_family_planning_ou": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__handle_tpmg_family_planning_ou",
+      "label": "Handle TPMG Family Planning service using the Family Planning job aid",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Do not follow the NDC Drug Pricing note for the TPMG Family Planning service. Price or route it according to the Family Planning job aid.",
+      "inputs": [
+        {
+          "name": "tpmg_family_planning_service_line",
+          "description": "TPMG Family Planning service line",
+          "source_path": "service_line_and_claim_header.service_category_and_line_of_business",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "family_planning_pricing",
+        "description": "For TPMG Family Planning services other than HCPCS J3490, do not use the NDC Drug Pricing note.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__remaining_lines_need_ndc_prici"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "llm",
+      "agent_instructions": "Confirm the line is a TPMG Family Planning service that is not HCPCS J3490. Follow the Family Planning job aid to determine the line disposition, then mark the line handled for CLH27.",
+      "from_step": "Step 4 - Review Family Planning services",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__review_moc_medication_service_": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__review_moc_medication_service_",
+      "label": "Review MOC medication service lines",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Review the medication service lines from the adjudication review information for markets outside California.",
+      "inputs": [
+        {
+          "name": "medication_service_lines",
+          "description": "medication service lines",
+          "source_path": "tapestry_adj_review.medication_service_lines",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "service_line_review",
+        "description": "Use the Adj Review activity to identify medication service lines that require CLH27 NDC pricing review.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__remaining_lines_need_ndc_prici"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 1 - Review NDC Drug Pricing note or medication service lines",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__remaining_lines_need_ndc_prici": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__remaining_lines_need_ndc_prici",
+      "label": "Do any CLH27 worklist lines still need NDC pricing?",
+      "type": "decision",
+      "scope": "in_scope",
+      "market_scope": "common",
+      "description": "Check the CLH27 worklist after preliminary handling to determine whether any service lines still require contract or AWP-based NDC pricing.",
+      "inputs": [
+        {
+          "name": "pending_or_handled_status_of_each_clh27_worklist_line",
+          "description": "pending or handled status of each CLH27 worklist line",
+          "source_path": "clh27_worklist.line_disposition_status",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "",
+        "description": "Yes if at least one in-scope line remains pending for NDC pricing. No if every in-scope line already has a disposition such as priced, denied, routed, or auto-priced.",
+        "language": "python",
+        "expression": "'Yes' if pending_or_handled_status_of_each_clh27_worklist_line else 'No'",
+        "return_type": "str"
+      },
+      "branches": [
+        {
+          "output": "Yes",
+          "description": "",
+          "when": "result == \"Yes\"",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__is_claim_contracted"
+        },
+        {
+          "output": "No",
+          "description": "",
+          "when": "default",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__adjudicate_claim"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 5 - Review contract guidelines or LOA",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__is_claim_contracted": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__is_claim_contracted",
+      "label": "Is the claim contracted?",
+      "type": "decision",
+      "scope": "in_scope",
+      "market_scope": "common",
+      "description": "Determine whether the claim has contract guidelines to review or should be handled as non-contracted.",
+      "inputs": [
+        {
+          "name": "provider_or_claim_is_contracted",
+          "description": "whether the provider or claim is contracted",
+          "source_path": "provider_contract_information.contracted_status",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "",
+        "description": "Yes if the claim has an applicable provider contract. No if the claim is non-contracted.",
+        "language": "python",
+        "expression": "'Yes' if provider_or_claim_is_contracted else 'No'",
+        "return_type": "str"
+      },
+      "branches": [
+        {
+          "output": "Yes",
+          "description": "Contracted",
+          "when": "result == \"Yes\"",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__select_contract_repository_rul"
+        },
+        {
+          "output": "No",
+          "description": "Non-contracted",
+          "when": "default",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__noncontracted_market_path"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 5 - Review contract guidelines or LOA",
+      "level": "claim"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__select_contract_repository_rul": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__select_contract_repository_rul",
+      "label": "Select the contract guideline source for the market or Choice Products",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "common",
+      "description": "Use the DLP market repository rules to identify where the applicable contract guidelines are maintained.",
+      "inputs": [
+        {
+          "name": "claim_market_and_product",
+          "description": "claim market and product",
+          "source_path": "claim_header.market_and_product",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "contract_repository_select",
+        "description": "Repository rules: National: National Provider Contracts; California: NCAL/TPMG CDID SharePoint Site and SCAL CDID SharePoint Site; Colorado: Colorado CDID SharePoint Site; Georgia: Georgia Provider Contracts SharePoint Site; Hawaii: Hawaii Provider Contracts SharePoint Site; Mid-Atlantic States: Mid-Atlantic States Provider Contracts SharePoint Site; Northwest: Northwest Provider Contracts SharePoint Site.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__review_contract_guidelines"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 5 - Review contract guidelines or LOA",
+      "level": "claim"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__review_contract_guidelines": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__review_contract_guidelines",
+      "label": "Review the applicable contract guidelines",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "common",
+      "description": "Review the contract guidelines to determine whether the service line must be priced using AWP, a percent of AWP, Medi-Cal rate language, or another pricing method.",
+      "inputs": [
+        {
+          "name": "contract_pricing_terms",
+          "description": "contract pricing terms",
+          "source_path": "provider_contract_or_cdid.ndc_pricing_language",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "contract_review",
+        "description": "Review the applicable contract terms before selecting the pricing scenario.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__select_applicable_pricing_scen"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "llm",
+      "agent_instructions": "Read the applicable contract or CDID language. Identify whether it requires AWP, a percent of AWP, Medi-Cal rate, a percent of Medi-Cal rate, percent of billed, invoice percent, fee schedule, or another pricing method.",
+      "from_step": "Step 5 - Review contract guidelines or LOA",
+      "level": "claim"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__noncontracted_market_path": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__noncontracted_market_path",
+      "label": "Is the non-contracted claim California or MOC?",
+      "type": "decision",
+      "scope": "in_scope",
+      "market_scope": "common",
+      "description": "For non-contracted claims, determine whether to review a Letter of Agreement for MOC or continue as a California non-contracted claim.",
+      "inputs": [
+        {
+          "name": "claim_market",
+          "description": "claim market",
+          "source_path": "claim_header.market_or_region",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "",
+        "description": "MOC non-contracted claims require LOA review. California non-contracted claims continue to AWP pricing at 100% of AWP.",
+        "language": "python",
+        "expression": "claim_market",
+        "return_type": "str"
+      },
+      "branches": [
+        {
+          "output": "California",
+          "description": "California non-contracted",
+          "when": "result == \"California\"",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__select_applicable_pricing_scen"
+        },
+        {
+          "output": "Market outside California",
+          "description": "MOC non-contracted",
+          "when": "default",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__review_moc_loa"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 5 - Review contract guidelines or LOA",
+      "level": "claim"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__review_moc_loa": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__review_moc_loa",
+      "label": "Review the MOC Letter of Agreement",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "For a non-contracted MOC claim, review the Letter of Agreement to determine whether it requires AWP pricing, a percent of AWP, or another pricing method.",
+      "inputs": [
+        {
+          "name": "loa_pricing_terms",
+          "description": "LOA pricing terms",
+          "source_path": "letter_of_agreement.pricing_language",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "loa_review",
+        "description": "Review the LOA before selecting the pricing scenario for a non-contracted MOC claim.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__select_applicable_pricing_scen"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "llm",
+      "agent_instructions": "Read the LOA and identify whether it specifies AWP, a percent of AWP, or a different pricing method such as percent of billed, invoice percent, or fee schedule.",
+      "from_step": "Step 5 - Review contract guidelines or LOA",
+      "level": "claim"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__select_applicable_pricing_scen": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__select_applicable_pricing_scen",
+      "label": "Which NDC pricing scenario applies?",
+      "type": "decision",
+      "scope": "in_scope",
+      "market_scope": "common",
+      "description": "Select the applicable pricing scenario based on the market, contract status, contract terms, and LOA terms.",
+      "inputs": [
+        {
+          "name": "market_contracted_status_contract_terms_and_loa_terms",
+          "description": "market, contracted status, contract terms, and LOA terms",
+          "source_path": "claim_header_provider_contract_and_letter_of_agreement.market_contracted_status_ndc_pricing_language_and_loa_pricing_la",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "",
+        "description": "Choose the single scenario that matches the service line: contract specifies AWP or percent of AWP; MOC LOA specifies AWP or percent of AWP; MOC contract or LOA does not require NDC pricing; California contract specifies Medi-Cal rate or percent of Medi-Cal rate; California contract does not specify AWP, Medi-Cal rates, or percentages of either; or California claim is non-contracted.",
+        "language": "python",
+        "expression": "market_contracted_status_contract_terms_and_loa_terms",
+        "return_type": "str"
+      },
+      "branches": [
+        {
+          "output": "Contract specifies AWP or percent of AWP",
+          "description": "Contract AWP",
+          "when": "result == \"Contract specifies AWP or percent of AWP\"",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__route_awp_by_market"
+        },
+        {
+          "output": "MOC LOA specifies AWP or percent of AWP",
+          "description": "MOC LOA AWP",
+          "when": "result == \"MOC LOA specifies AWP or percent of AWP\"",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__route_awp_by_market"
+        },
+        {
+          "output": "MOC contract or LOA terms do not require NDC to price the service",
+          "description": "MOC other pricing method",
+          "when": "result == \"MOC contract or LOA terms do not require NDC to price the service\"",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__calculate_moc_non_ndc_contract"
+        },
+        {
+          "output": "California contract specifies Medi-Cal rate or percent of Medi-Cal rate",
+          "description": "California Medi-Cal rate percent",
+          "when": "result == \"California contract specifies Medi-Cal rate or percent of Medi-Cal rate\"",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__route_awp_by_market"
+        },
+        {
+          "output": "California contract does not specify AWP or Medi-Cal rates, or percentages of either",
+          "description": "California other contract method",
+          "when": "result == \"California contract does not specify AWP or Medi-Cal rates, or percentages of either\"",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__calculate_california_contract_"
+        },
+        {
+          "output": "California claim is non-contracted",
+          "description": "California non-contracted 100% AWP",
+          "when": "default",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__route_awp_by_market"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "llm",
+      "agent_instructions": "Use the contract and LOA terms already reviewed. If the language says AWP or a percent of AWP, choose the AWP branch. If MOC terms use a non-NDC method such as percent of billed, invoice percent, or fee schedule, choose the MOC non-NDC method branch. If California terms say Medi-Cal rate or percent of Medi-Cal rate, choose that branch. If California terms do not mention AWP or Medi-Cal rate pricing, choose the California contract other-method branch. If California is non-contracted, choose the 100% AWP branch.",
+      "from_step": "Step 6 - Select applicable pricing scenario",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__calculate_moc_non_ndc_contract": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__calculate_moc_non_ndc_contract",
+      "label": "Calculate MOC price using the contract or LOA non-NDC method",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Calculate the service line price according to the MOC contract or LOA when the terms do not require NDC pricing, such as percent of billed, invoice percent, or fee schedule.",
+      "inputs": [
+        {
+          "name": "non_ndc_pricing_terms_and_billed_amount",
+          "description": "non-NDC pricing terms and billed amount",
+          "source_path": "provider_contract_or_letter_of_agreement_and_service_line.pricing_method_and_amount_billed",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "contract_price_calculation",
+        "description": "Allowed amount = billed amount x applicable contract or LOA non-NDC pricing percentage.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__all_worklist_lines_handled"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "llm",
+      "agent_instructions": "Apply the exact non-NDC pricing method stated in the MOC contract or LOA. Record the calculated allowed amount and mark the service line priced.",
+      "from_step": "Step 6 - Select applicable pricing scenario",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__calculate_california_contract_": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__calculate_california_contract_",
+      "label": "Calculate California price using the contract non-AWP non-Medi-Cal method",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Calculate the California service line price according to the contract when the contract does not specify AWP, Medi-Cal rates, or a percent of either.",
+      "inputs": [
+        {
+          "name": "california_contract_pricing_terms_and_billed_amount",
+          "description": "California contract pricing terms and billed amount",
+          "source_path": "provider_contract_or_cdid_and_service_line.pricing_method_and_amount_billed",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "contract_price_calculation",
+        "description": "Allowed amount = California contract pricing terms x billed amount.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__all_worklist_lines_handled"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "llm",
+      "agent_instructions": "Apply the California contract pricing method that is not AWP and not Medi-Cal rate based. Record the calculated allowed amount and mark the service line priced.",
+      "from_step": "Step 6 - Select applicable pricing scenario",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__route_awp_by_market": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__route_awp_by_market",
+      "label": "Is the AWP pricing line in California or MOC?",
+      "type": "decision",
+      "scope": "in_scope",
+      "market_scope": "common",
+      "description": "Route AWP-based pricing lines to the California path or to the MOC NDC location path.",
+      "inputs": [
+        {
+          "name": "claim_market",
+          "description": "claim market",
+          "source_path": "claim_header.market_or_region",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "",
+        "description": "California AWP lines continue to RED BOOK pricing. MOC AWP lines must first locate and enter the NDC.",
+        "language": "python",
+        "expression": "claim_market",
+        "return_type": "str"
+      },
+      "branches": [
+        {
+          "output": "California",
+          "description": "California",
+          "when": "result == \"California\"",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__look_up_red_book_awp_by_ndc"
+        },
+        {
+          "output": "Market outside California",
+          "description": "",
+          "when": "default",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__locate_moc_ndc"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 7 - Locate the NDC",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__locate_moc_ndc": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__locate_moc_ndc",
+      "label": "Locate the MOC NDC from ANSI Values or the paper claim image",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "For MOC EDI claims, locate the NDC in ANSI Values L2410 Drug Identification. For MOC paper claims, locate the NDC on the scanned UB or CMS claim form. Do not use the NDC Info button.",
+      "inputs": [
+        {
+          "name": "ndc_from_ansi_values_or_scanned_claim_image",
+          "description": "NDC from ANSI Values or scanned claim image",
+          "source_path": "ansi_values_or_scanned_ub_cms_claim_form.l2410_drug_identification_ndc_or_paper_claim_ndc",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "ndc_locate",
+        "description": "Use ANSI Values L2410 Drug Identification for EDI claims and the scanned claim form for paper claims. Do not use the NDC Info button.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__moc_ndc_found"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "hybrid",
+      "agent_instructions": "For EDI, read the L2410 LIN Drug Identification row in ANSI Values. For paper, inspect the scanned claim form. Ignore the NDC Info button because it may be incomplete.",
+      "from_step": "Step 7 - Locate the NDC",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__moc_ndc_found": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__moc_ndc_found",
+      "label": "Was the MOC NDC located?",
+      "type": "decision",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Determine whether the MOC service line has a usable NDC after the initial ANSI Values or paper claim review.",
+      "inputs": [
+        {
+          "name": "located_ndc",
+          "description": "located NDC",
+          "source_path": "ansi_values_or_scanned_ub_cms_claim_form.ndc",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "",
+        "description": "Yes if a usable NDC was located; otherwise No.",
+        "language": "python",
+        "expression": "'Yes' if located_ndc else 'No'",
+        "return_type": "str"
+      },
+      "branches": [
+        {
+          "output": "Yes",
+          "description": "NDC located",
+          "when": "result == \"Yes\"",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__enter_moc_ndc_and_resolve_ced1"
+        },
+        {
+          "output": "No",
+          "description": "NDC missing",
+          "when": "default",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__moc_ced38_cei05_present"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "hybrid",
+      "agent_instructions": "Confirm whether the source contains a complete usable NDC. If yes, proceed to enter it. If not, use the missing-NDC recovery steps.",
+      "from_step": "Step 7 - Locate the NDC",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__enter_moc_ndc_and_resolve_ced1": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__enter_moc_ndc_and_resolve_ced1",
+      "label": "Enter the MOC NDC and resolve CED14",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Enter the located NDC in the service line and resolve CED14.",
+      "inputs": [
+        {
+          "name": "located_ndc",
+          "description": "located NDC",
+          "source_path": "ansi_values_or_scanned_ub_cms_claim_form.ndc",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "line_ndc_update",
+        "description": "Enter the located NDC on the service line and resolve CED14 before continuing to AWP pricing.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__look_up_red_book_awp_by_ndc"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 7 - Locate the NDC",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__moc_ced38_cei05_present": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__moc_ced38_cei05_present",
+      "label": "Did the MOC line deny with CED38 or have CEI05?",
+      "type": "decision",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Check whether Tapestry replaced the original medication lines and created new lines without the corresponding NDCs.",
+      "inputs": [
+        {
+          "name": "ced38_denial_or_cei05_information_code",
+          "description": "CED38 denial or CEI05 information code",
+          "source_path": "service_line_adjudication_details.line_denial_and_information_codes",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "",
+        "description": "Yes if the line denied with CED38 or has information code CEI05; otherwise No.",
+        "language": "python",
+        "expression": "'Yes' if ced38_denial_or_cei05_information_code else 'No'",
+        "return_type": "str"
+      },
+      "branches": [
+        {
+          "output": "Yes",
+          "description": "CED38 or CEI05 present",
+          "when": "result == \"Yes\"",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__copy_ndcs_to_moc_replicated_li"
+        },
+        {
+          "output": "No",
+          "description": "",
+          "when": "default",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__moc_missing_ndc_claim_type"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 7 - Locate the NDC",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__copy_ndcs_to_moc_replicated_li": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__copy_ndcs_to_moc_replicated_li",
+      "label": "Copy NDCs to MOC replicated medication lines and resolve CED14",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Copy the NDCs from the original medication service lines to the new service lines Tapestry created, enter the NDCs in the NDC field, and resolve CED14.",
+      "inputs": [
+        {
+          "name": "original_medication_line_ndcs_and_replicated_medication_lines",
+          "description": "original medication line NDCs and replicated medication lines",
+          "source_path": "service_lines.original_ndc_field_and_new_replicated_line_ndc_field",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "line_ndc_update",
+        "description": "Copy each original medication line NDC to its corresponding replicated line and resolve CED14 after entry.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__look_up_red_book_awp_by_ndc"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 7 - Locate the NDC",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__moc_missing_ndc_claim_type": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__moc_missing_ndc_claim_type",
+      "label": "Is the MOC claim paper after the NDC is missing?",
+      "type": "decision",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Use the paper claim scan as an additional recovery method for MOC paper claims when the NDC was not initially located.",
+      "inputs": [
+        {
+          "name": "claim_submission_type",
+          "description": "claim submission type",
+          "source_path": "claim_header.edi_or_paper_indicator",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "",
+        "description": "Paper claims have an additional scan image review for NDC, quantity, and units. Non-paper claims without a recovered NDC proceed to claim-level CED14 denial handling.",
+        "language": "python",
+        "expression": "claim_submission_type",
+        "return_type": "str"
+      },
+      "branches": [
+        {
+          "output": "Paper",
+          "description": "Paper claim",
+          "when": "result == \"Paper\"",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__review_moc_paper_scan_for_ndc"
+        },
+        {
+          "output": "EDI",
+          "description": "EDI claim",
+          "when": "default",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__allow_moc_claim_to_deny_ced14"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 7 - Locate the NDC",
+      "level": "claim"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__review_moc_paper_scan_for_ndc": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__review_moc_paper_scan_for_ndc",
+      "label": "Review the MOC paper scan for NDC, quantity, and units",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Check the scanned paper claim image for the NDC, quantity, and units, and apply the 11-digit to 10-digit NDC conversion rules if needed.",
+      "inputs": [
+        {
+          "name": "paper_claim_ndc_quantity_and_units",
+          "description": "paper claim NDC, quantity, and units",
+          "source_path": "scanned_ub_or_cms_claim_form.ndc_quantity_and_units",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "claim_image_review",
+        "description": "If the NDC has 11 digits and begins with 0, drop the first 0 and format as 4-4-2. If it begins with 1 through 9, drop the 0 in the sixth position and format as 5-3-2. If there is no 0 in the sixth position, try omitting the 0 from the last segment and format as 5-4-1.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__moc_paper_ndc_found_after_scan"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "llm",
+      "agent_instructions": "Inspect the paper claim image for NDC, quantity, and unit information. Apply the conversion rules to any 11-digit NDC before deciding it is missing.",
+      "from_step": "Step 7 - Locate the NDC",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__moc_paper_ndc_found_after_scan": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__moc_paper_ndc_found_after_scan",
+      "label": "Was the MOC paper NDC found after scan review?",
+      "type": "decision",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Determine whether the paper scan review produced a usable NDC.",
+      "inputs": [
+        {
+          "name": "ndc_found_on_the_paper_scan",
+          "description": "NDC found on the paper scan",
+          "source_path": "scanned_ub_or_cms_claim_form.ndc",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "",
+        "description": "Yes if the NDC was found or converted successfully; otherwise No.",
+        "language": "python",
+        "expression": "'Yes' if ndc_found_on_the_paper_scan else 'No'",
+        "return_type": "str"
+      },
+      "branches": [
+        {
+          "output": "Yes",
+          "description": "NDC found",
+          "when": "result == \"Yes\"",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__enter_moc_ndc_quantity_units_a"
+        },
+        {
+          "output": "No",
+          "description": "NDC still missing",
+          "when": "default",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__allow_moc_claim_to_deny_ced14"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "hybrid",
+      "agent_instructions": "Use the paper scan and conversion rules. Choose Yes only if a complete usable NDC is available for entry.",
+      "from_step": "Step 7 - Locate the NDC",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__enter_moc_ndc_quantity_units_a": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__enter_moc_ndc_quantity_units_a",
+      "label": "Enter MOC paper NDC, quantity, and units and resolve CED14",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Enter the NDC, quantity, and units found on the MOC paper claim into the service line and resolve CED14.",
+      "inputs": [
+        {
+          "name": "paper_claim_ndc_quantity_and_units",
+          "description": "paper claim NDC, quantity, and units",
+          "source_path": "scanned_ub_or_cms_claim_form.ndc_quantity_and_units",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "line_ndc_update",
+        "description": "Enter the recovered NDC, quantity, and units on the service line and resolve CED14 before AWP pricing.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__look_up_red_book_awp_by_ndc"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 7 - Locate the NDC",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__allow_moc_claim_to_deny_ced14": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__allow_moc_claim_to_deny_ced14",
+      "label": "Allow the MOC claim to deny with CED14 for missing NDC",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "When MOC NDC recovery methods are not successful, allow the claim to deny at the claim level with CED14 because the NDC is missing, and resolve CLH27.",
+      "inputs": [
+        {
+          "name": "missing_ndc_status_after_all_recovery_methods",
+          "description": "missing NDC status after all recovery methods",
+          "source_path": "clh27_worklist_and_service_line_review.ndc_recovery_outcome",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "claim_denial_allow",
+        "description": "Use this path only after the MOC NDC could not be located by ANSI Values, replicated-line review, or paper scan review when applicable.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__resolve_clh27_after_missing_nd"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 7 - Locate the NDC",
+      "level": "claim"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__look_up_red_book_awp_by_ndc": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__look_up_red_book_awp_by_ndc",
+      "label": "Look up the drug in Micromedex RED BOOK by NDC",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "common",
+      "description": "Search Micromedex RED BOOK by the 11-digit NDC without dashes or spaces and retrieve the product details, AWP Unit Pricing History, and related product information.",
+      "inputs": [
+        {
+          "name": "11_digit_ndc",
+          "description": "11-digit NDC",
+          "source_path": "service_line.ndc_field",
+          "type": "str"
+        },
+        {
+          "name": "claim_date_of_service",
+          "description": "claim date of service",
+          "source_path": "service_line.date_of_service",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "red_book_lookup",
+        "description": "Search RED BOOK using the 11-digit NDC without dashes or spaces and retrieve the product details needed for AWP pricing.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__california_no_red_book_result"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "hybrid",
+      "agent_instructions": "Use the service line NDC to search RED BOOK. Retrieve the product result, the AWP Unit Pricing History, any deactivated status, the Add'l Description field, RED BOOK strength, RED BOOK unit of measure, and unit price for the date of service when available.",
+      "from_step": "Step 8a - Open Micromedex RED BOOK",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__california_no_red_book_result": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__california_no_red_book_result",
+      "label": "Is this a California line with no RED BOOK result?",
+      "type": "decision",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Apply the California-only denial path when Micromedex RED BOOK returns no result for the NDC.",
+      "inputs": [
+        {
+          "name": "claim_market_and_red_book_search_result_status",
+          "description": "claim market and RED BOOK search result status",
+          "source_path": "claim_header_and_micromedex_red_book.market_and_result_found_indicator",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "",
+        "description": "Yes if the claim is California and no RED BOOK result is found for the NDC; otherwise No.",
+        "language": "python",
+        "expression": "'Yes' if claim_market_and_red_book_search_result_status else 'No'",
+        "return_type": "str"
+      },
+      "branches": [
+        {
+          "output": "Yes",
+          "description": "California no result",
+          "when": "result == \"Yes\"",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__deny_california_line_cd188"
+        },
+        {
+          "output": "No",
+          "description": "Not a California no-result case",
+          "when": "default",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__awp_price_available_for_dos"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 8c - Submit RED BOOK search",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__deny_california_line_cd188": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__deny_california_line_cd188",
+      "label": "Deny the California line with CD188 because RED BOOK found no NDC result",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Deny the California service line with CD188 when Micromedex RED BOOK has no result for the NDC, and record the line as handled.",
+      "inputs": [
+        {
+          "name": "california_red_book_no_result_status",
+          "description": "California RED BOOK no-result status",
+          "source_path": "micromedex_red_book.result_found_indicator",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "line_code_apply",
+        "description": "Apply CD188 only for a California line when no RED BOOK result is found for the NDC.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__all_worklist_lines_handled"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 8c - Submit RED BOOK search",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__awp_price_available_for_dos": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__awp_price_available_for_dos",
+      "label": "Is an AWP unit price available for the date of service?",
+      "type": "decision",
+      "scope": "in_scope",
+      "market_scope": "common",
+      "description": "Review the RED BOOK AWP Unit Pricing History and determine whether a price exists for the claim date of service.",
+      "inputs": [
+        {
+          "name": "awp_unit_pricing_history_for_the_date_of_service",
+          "description": "AWP Unit Pricing History for the date of service",
+          "source_path": "micromedex_red_book.awp_unit_price_for_date_of_service",
+          "type": "str"
+        },
+        {
+          "name": "claim_date_of_service",
+          "description": "claim date of service",
+          "source_path": "service_line.date_of_service",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "",
+        "description": "Yes if RED BOOK has an AWP unit price for the date of service, even if the NDC is shown as deactivated. No if the AWP is blank for the date of service.",
+        "language": "python",
+        "expression": "'Yes' if awp_unit_pricing_history_for_the_date_of_service else 'No'",
+        "return_type": "str"
+      },
+      "branches": [
+        {
+          "output": "Yes",
+          "description": "AWP price available",
+          "when": "result == \"Yes\"",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__locate_quantity_for_awp_calcul"
+        },
+        {
+          "output": "No",
+          "description": "",
+          "when": "default",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__red_book_inner_pack"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 8f - Review AWP Unit Pricing History",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__red_book_inner_pack": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__red_book_inner_pack",
+      "label": "Does RED BOOK show INNER PACK when AWP is missing?",
+      "type": "decision",
+      "scope": "in_scope",
+      "market_scope": "common",
+      "description": "When AWP is missing for the date of service, check the RED BOOK Add'l Description field for INNER PACK.",
+      "inputs": [
+        {
+          "name": "red_book_add_l_description_field",
+          "description": "RED BOOK Add'l Description field",
+          "source_path": "micromedex_red_book_product_details.add_l_description",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "",
+        "description": "Yes if the Add'l Description field indicates INNER PACK; otherwise No.",
+        "language": "python",
+        "expression": "'Yes' if red_book_add_l_description_field else 'No'",
+        "return_type": "str"
+      },
+      "branches": [
+        {
+          "output": "Yes",
+          "description": "INNER PACK",
+          "when": "result == \"Yes\"",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__deny_inner_pack_line_ced14"
+        },
+        {
+          "output": "No",
+          "description": "",
+          "when": "default",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__request_missing_awp_from_micro"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 8f - Review AWP Unit Pricing History",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__deny_inner_pack_line_ced14": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__deny_inner_pack_line_ced14",
+      "label": "Deny the INNER PACK line with CED14 and add a note",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "common",
+      "description": "Allow the service line to deny with CED14 because the NDC is from an inner package not labeled for pricing. Add a note documenting the RED BOOK Product Details INNER PACK designation so the provider can resubmit with the outer package NDC.",
+      "inputs": [
+        {
+          "name": "inner_pack_designation",
+          "description": "INNER PACK designation",
+          "source_path": "micromedex_red_book_product_details.add_l_description",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "line_denial_and_note",
+        "description": "Use this denial only when RED BOOK indicates INNER PACK and the AWP price is missing for the date of service.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__all_worklist_lines_handled"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 8f - Review AWP Unit Pricing History",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__request_missing_awp_from_micro": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__request_missing_awp_from_micro",
+      "label": "Request the missing AWP from Micromedex support",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "common",
+      "description": "Email Micromedex Product Support and Technical Support, copying the supervisor or lead, to request the missing AWP or the reason the AWP is missing.",
+      "inputs": [
+        {
+          "name": "claim_number_and_ndc_with_blank_awp",
+          "description": "claim number and NDC with blank AWP",
+          "source_path": "claim_header_and_micromedex_red_book.claim_number_ndc_and_blank_awp_status",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "support_email",
+        "description": "Use subject Missing AWP in Red Book with the claim number. Include the NDC and state that AWP is required to calculate the price and process an active claim.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__micromedex_timely_awp_response"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 8f - Review AWP Unit Pricing History",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__micromedex_timely_awp_response": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__micromedex_timely_awp_response",
+      "label": "Did Micromedex provide the AWP before the claim aged out?",
+      "type": "decision",
+      "scope": "in_scope",
+      "market_scope": "common",
+      "description": "Determine whether support provided the missing AWP in time to process the claim before regulatory compliance aging requires denial.",
+      "inputs": [
+        {
+          "name": "micromedex_support_response_and_regulatory_aging_status",
+          "description": "Micromedex support response and regulatory aging status",
+          "source_path": "support_correspondence_and_claim_aging_information.awp_response_received_and_regulatory_aging_deadline",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "",
+        "description": "Yes if Micromedex provides an AWP in time to process the claim. No if there is no timely response and the claim is aging out of regulatory compliance.",
+        "language": "python",
+        "expression": "'Yes' if micromedex_support_response_and_regulatory_aging_status else 'No'",
+        "return_type": "str"
+      },
+      "branches": [
+        {
+          "output": "Yes",
+          "description": "AWP received timely",
+          "when": "result == \"Yes\"",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__locate_quantity_for_awp_calcul"
+        },
+        {
+          "output": "No",
+          "description": "No timely response",
+          "when": "default",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__deny_missing_awp_line_ced14"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "hybrid",
+      "agent_instructions": "Review support correspondence and the claim's regulatory aging status. If an AWP is provided before the claim must be finalized, continue pricing. If not and the claim is aging out, allow the line to deny with CED14.",
+      "from_step": "Step 8f - Review AWP Unit Pricing History",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__deny_missing_awp_line_ced14": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__deny_missing_awp_line_ced14",
+      "label": "Deny the line with CED14 when missing AWP is not provided timely",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "common",
+      "description": "Allow the service line to deny with CED14 when Micromedex does not provide a timely response and the claim is aging out of regulatory compliance.",
+      "inputs": [
+        {
+          "name": "missing_awp_and_claim_aging_status",
+          "description": "missing AWP and claim aging status",
+          "source_path": "support_correspondence_and_claim_aging_information.awp_response_status_and_regulatory_aging_deadline",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "line_code_apply",
+        "description": "Deny with CED14 only when the AWP remains unavailable and the claim must be finalized for regulatory compliance.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__all_worklist_lines_handled"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 8f - Review AWP Unit Pricing History",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__locate_quantity_for_awp_calcul": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__locate_quantity_for_awp_calcul",
+      "label": "Locate the quantity for AWP calculation",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "common",
+      "description": "Locate the quantity in ANSI Values section L2410. For paper claims, use the quantity next to the NDC number in box 24A.",
+      "inputs": [
+        {
+          "name": "quantity_and_unit_of_measure",
+          "description": "quantity and unit of measure",
+          "source_path": "ansi_values_l2410_or_paper_claim_box_24a.quantity_and_unit_of_measure",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "quantity_locate",
+        "description": "Quantity for AWP calculation = quantity and unit of measure from ANSI Values L2410 for EDI claims, or quantity and unit of measure next to the NDC number in box 24A for paper claims.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__is_georgia_for_awp_calculation"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "hybrid",
+      "agent_instructions": "Read the L2410 quantity and unit for EDI claims. For paper claims, inspect box 24A next to the NDC. Capture both numeric quantity and unit of measure.",
+      "from_step": "Step 8g - Locate quantity in ANSI Values",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__is_georgia_for_awp_calculation": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__is_georgia_for_awp_calculation",
+      "label": "Is the AWP calculation for Georgia?",
+      "type": "decision",
+      "scope": "in_scope",
+      "market_scope": "common",
+      "description": "Route Georgia lines to the Georgia unit-of-measure process and all other markets to the standard AWP calculation.",
+      "inputs": [
+        {
+          "name": "claim_market",
+          "description": "claim market",
+          "source_path": "claim_header.market_or_region",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "",
+        "description": "Georgia uses the Georgia unit-of-measure process. All other markets use the non-Georgia AWP calculation.",
+        "language": "python",
+        "expression": "claim_market",
+        "return_type": "str"
+      },
+      "branches": [
+        {
+          "output": "Georgia",
+          "description": "Georgia",
+          "when": "result == \"Georgia\"",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__georgia_ctp_contains_un"
+        },
+        {
+          "output": "Not Georgia",
+          "description": "Not Georgia",
+          "when": "default",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__calculate_non_georgia_awp_pric"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 8h - Calculate non-Georgia AWP price",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__calculate_non_georgia_awp_pric": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__calculate_non_georgia_awp_pric",
+      "label": "Calculate the non-Georgia AWP price",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Calculate the AWP-based allowed amount for non-Georgia lines using the AWP unit price, quantity, and applicable percentage.",
+      "inputs": [
+        {
+          "name": "awp_unit_price",
+          "description": "AWP unit price",
+          "source_path": "micromedex_red_book.awp_unit_price_for_date_of_service",
+          "type": "str"
+        },
+        {
+          "name": "quantity",
+          "description": "quantity",
+          "source_path": "ansi_values_l2410_or_paper_claim_box_24a.quantity",
+          "type": "str"
+        },
+        {
+          "name": "applicable_percentage",
+          "description": "applicable percentage",
+          "source_path": "provider_contract_loa_or_california_non_contracted_pricing_rule.awp_percentage_medi_cal_percentage_or_non_contracted_percentage",
+          "type": "str"
+        },
+        {
+          "name": "hcpcs_code",
+          "description": "HCPCS code",
+          "source_path": "service_line.hcpcs_code",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "awp_price_calculation",
+        "description": "Allowed amount = AWP unit price x quantity x applicable percentage. For California HCPCS J3490 and Z7610, applicable percentage = 100%.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__compare_calculated_amount_to_b"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "hybrid",
+      "agent_instructions": "Use the RED BOOK AWP unit price for the date of service and the quantity from ANSI Values or the paper claim. Determine the applicable percentage from the contract, LOA, California Medi-Cal rate language, or California non-contracted rule.",
+      "from_step": "Step 8h - Calculate non-Georgia AWP price",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__georgia_ctp_contains_un": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__georgia_ctp_contains_un",
+      "label": "Does the Georgia ANSI Values L2410 CTP line contain UN?",
+      "type": "decision",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Determine whether the Georgia drug quantity unit is UN or another unit of measure such as ML, L, MG, or G.",
+      "inputs": [
+        {
+          "name": "georgia_ansi_values_l2410_ctp_unit_of_measure",
+          "description": "Georgia ANSI Values L2410 CTP unit of measure",
+          "source_path": "ansi_values_l2410.ctp_unit_of_measure",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "",
+        "description": "Yes if the CTP line contains UN. No if it contains another measurement such as ML, L, MG, G, or another non-UN measurement.",
+        "language": "python",
+        "expression": "'Yes' if georgia_ansi_values_l2410_ctp_unit_of_measure else 'No'",
+        "return_type": "str"
+      },
+      "branches": [
+        {
+          "output": "Yes",
+          "description": "UN",
+          "when": "result == \"Yes\"",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__calculate_georgia_un_awp_price"
+        },
+        {
+          "output": "No",
+          "description": "Not UN",
+          "when": "default",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__georgia_units_match_red_book"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 8i - Georgia unit of measure",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__calculate_georgia_un_awp_price": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__calculate_georgia_un_awp_price",
+      "label": "Calculate the Georgia AWP price when the unit is UN",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "For Georgia lines with UN in the ANSI Values L2410 CTP line, calculate the AWP price using AWP unit price and quantity, then apply any contract percentage adjustment.",
+      "inputs": [
+        {
+          "name": "awp_unit_price",
+          "description": "AWP unit price",
+          "source_path": "micromedex_red_book.awp_unit_price_for_date_of_service",
+          "type": "str"
+        },
+        {
+          "name": "quantity",
+          "description": "quantity",
+          "source_path": "ansi_values_l2410.quantity",
+          "type": "str"
+        },
+        {
+          "name": "contract_percentage_adjustment",
+          "description": "contract percentage adjustment",
+          "source_path": "provider_contract.awp_percentage_adjustment",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "awp_price_calculation",
+        "description": "Allowed amount = AWP unit price x quantity x applicable percentage. Applicable percentage = 100% plus or minus the contract adjustment.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__compare_calculated_amount_to_b"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "hybrid",
+      "agent_instructions": "Use the RED BOOK AWP unit price and the ANSI Values quantity. Apply any contract percentage adjustment.",
+      "from_step": "Step 8i - Georgia unit of measure",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__georgia_units_match_red_book": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__georgia_units_match_red_book",
+      "label": "Do the Georgia ANSI Values and RED BOOK units match?",
+      "type": "decision",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "For Georgia lines where the ANSI Values CTP line is not UN, determine whether the ANSI unit of measure matches the RED BOOK unit of measure.",
+      "inputs": [
+        {
+          "name": "ansi_values_unit_of_measure",
+          "description": "ANSI Values unit of measure",
+          "source_path": "ansi_values_l2410.ctp_unit_of_measure",
+          "type": "str"
+        },
+        {
+          "name": "red_book_unit_of_measure",
+          "description": "RED BOOK unit of measure",
+          "source_path": "micromedex_red_book_product_details.red_book_unit_of_measure",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "",
+        "description": "Yes if the ANSI Values unit of measure matches the RED BOOK unit of measure. No if the units differ.",
+        "language": "python",
+        "expression": "'Yes' if ansi_values_unit_of_measure else 'No'",
+        "return_type": "str"
+      },
+      "branches": [
+        {
+          "output": "Yes",
+          "description": "Units match",
+          "when": "result == \"Yes\"",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__calculate_georgia_matching_uni"
+        },
+        {
+          "output": "No",
+          "description": "Units do not match",
+          "when": "default",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__convert_georgia_mismatched_uni"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 8i - Georgia unit of measure",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__convert_georgia_mismatched_uni": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__convert_georgia_mismatched_uni",
+      "label": "Convert Georgia RED BOOK and ANSI Values units to the same measurement",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Convert the RED BOOK measurement to the unit of measure shown in ANSI Values L2410 so the mismatched-units calculation can be performed.",
+      "inputs": [
+        {
+          "name": "red_book_strength_and_unit_of_measure",
+          "description": "RED BOOK strength and unit of measure",
+          "source_path": "micromedex_red_book_product_details.strength_number_and_unit_of_measure",
+          "type": "str"
+        },
+        {
+          "name": "ansi_values_quantity_and_unit_of_measure",
+          "description": "ANSI Values quantity and unit of measure",
+          "source_path": "ansi_values_l2410.quantity_and_ctp_unit_of_measure",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "unit_conversion",
+        "description": "Converted RED BOOK unit amount = RED BOOK strength converted into the ANSI Values unit of measure.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__calculate_georgia_mismatched_u"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "hybrid",
+      "agent_instructions": "Convert the RED BOOK strength into the ANSI Values unit of measure. For example, if RED BOOK prices 1 gram and ANSI Values uses milligrams, convert 1 gram to 1,000 milligrams.",
+      "from_step": "Step 8i - Georgia unit of measure",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__calculate_georgia_mismatched_u": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__calculate_georgia_mismatched_u",
+      "label": "Calculate the Georgia price with mismatched RED BOOK and ANSI units",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Use the mismatched-units calculator logic with claim number, NDC, CPT code, RED BOOK strength, RED BOOK unit, RED BOOK unit price, ANSI quantity, ANSI unit, converted RED BOOK amount, and any contract percentage adjustment.",
+      "inputs": [
+        {
+          "name": "claim_number_ndc_cpt_code_red_book_strength_red_book_unit_red_bo",
+          "description": "claim number, NDC, CPT code, RED BOOK strength, RED BOOK unit, RED BOOK unit price, ANSI quantity, ANSI unit, converted RED BOOK amount, and contract adjustment",
+          "source_path": "claim_header_service_line_micromedex_red_book_ansi_values_unit_c.claim_number_ndc_cpt_code_strength_units_unit_price_quantity_con",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "georgia_mismatched_units_calculator",
+        "description": "Allowed amount = RED BOOK unit price x ANSI quantity / converted RED BOOK amount x applicable percentage.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__compare_calculated_amount_to_b"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "hybrid",
+      "agent_instructions": "Populate the mismatched-units calculation with the claim number, NDC, CPT code, RED BOOK strength and unit, RED BOOK unit price, ANSI quantity and unit, converted RED BOOK amount, and any contract percentage adjustment.",
+      "from_step": "Step 8i - Georgia unit of measure",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__calculate_georgia_matching_uni": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__calculate_georgia_matching_uni",
+      "label": "Calculate the Georgia price with matching RED BOOK and ANSI units",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Use the matching-units calculator logic with claim number, NDC, CPT code, RED BOOK strength, RED BOOK unit, RED BOOK unit price, ANSI quantity, and any contract percentage adjustment.",
+      "inputs": [
+        {
+          "name": "claim_number_ndc_cpt_code_red_book_strength_red_book_unit_red_bo",
+          "description": "claim number, NDC, CPT code, RED BOOK strength, RED BOOK unit, RED BOOK unit price, ANSI quantity, and contract adjustment",
+          "source_path": "claim_header_service_line_micromedex_red_book_ansi_values_and_pr.claim_number_ndc_cpt_code_strength_units_unit_price_quantity_and",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "georgia_matching_units_calculator",
+        "description": "Allowed amount = RED BOOK unit price x ANSI quantity / RED BOOK strength x applicable percentage.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__compare_calculated_amount_to_b"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "hybrid",
+      "agent_instructions": "Populate the matching-units calculation with the claim number, NDC, CPT code, RED BOOK strength and unit, RED BOOK unit price, ANSI quantity, and any contract percentage adjustment.",
+      "from_step": "Step 8i - Georgia unit of measure",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__compare_calculated_amount_to_b": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__compare_calculated_amount_to_b",
+      "label": "Is the calculated price less than the amount billed?",
+      "type": "decision",
+      "scope": "in_scope",
+      "market_scope": "common",
+      "description": "Compare the calculated AWP-based price to the amount billed and select the lower amount for the service line.",
+      "inputs": [
+        {
+          "name": "calculated_price",
+          "description": "calculated price",
+          "source_path": "awp_calculation_result.calculated_allowed_amount",
+          "type": "str"
+        },
+        {
+          "name": "amount_billed",
+          "description": "amount billed",
+          "source_path": "service_line.amount_billed",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "",
+        "description": "Final allowed amount = the LOWER of the calculated amount and the amount billed.",
+        "language": "python",
+        "expression": "'Yes' if calculated_price else 'No'",
+        "return_type": "str"
+      },
+      "branches": [
+        {
+          "output": "Yes",
+          "description": "Calculated price is less",
+          "when": "result == \"Yes\"",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__override_line_with_calculated_"
+        },
+        {
+          "output": "No",
+          "description": "Calculated price is greater than or equal to billed",
+          "when": "default",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__price_line_at_billed_amount"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 9 - Compare calculated amount with Amount Billed",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__override_line_with_calculated_": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__override_line_with_calculated_",
+      "label": "Override the service line with the calculated price",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "common",
+      "description": "When the calculated price is less than the amount billed, override the service line allowed amount with the calculated price and mark the line priced.",
+      "inputs": [
+        {
+          "name": "calculated_price",
+          "description": "calculated price",
+          "source_path": "awp_calculation_result.calculated_allowed_amount",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "service_level_override",
+        "description": "Service line allowed amount = calculated price. Apply this override only when the calculated price is less than the amount billed.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__all_worklist_lines_handled"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 9 - Compare calculated amount with Amount Billed",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__price_line_at_billed_amount": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__price_line_at_billed_amount",
+      "label": "Price the service line at the billed amount",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "common",
+      "description": "When the calculated price is greater than or equal to the amount billed, price the service line at the billed amount and mark the line priced.",
+      "inputs": [
+        {
+          "name": "amount_billed",
+          "description": "amount billed",
+          "source_path": "service_line.amount_billed",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "line_price_override",
+        "description": "Use the billed amount when the calculated price is greater than or equal to the billed amount.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__all_worklist_lines_handled"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 9 - Compare calculated amount with Amount Billed",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__all_worklist_lines_handled": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__all_worklist_lines_handled",
+      "label": "Have all CLH27 worklist lines been handled?",
+      "type": "decision",
+      "scope": "in_scope",
+      "market_scope": "common",
+      "description": "Confirm that every in-scope CLH27 worklist line has a final disposition before adjudicating the claim.",
+      "inputs": [
+        {
+          "name": "pending_or_handled_status_of_each_clh27_worklist_line",
+          "description": "pending or handled status of each CLH27 worklist line",
+          "source_path": "clh27_worklist.line_disposition_status",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "",
+        "description": "Yes if every CLH27 worklist line has been priced, denied, routed, auto-priced, or otherwise resolved. No if any line remains pending.",
+        "language": "python",
+        "expression": "'Yes' if pending_or_handled_status_of_each_clh27_worklist_line else 'No'",
+        "return_type": "str"
+      },
+      "branches": [
+        {
+          "output": "Yes",
+          "description": "All lines handled",
+          "when": "result == \"Yes\"",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__adjudicate_claim"
+        },
+        {
+          "output": "No",
+          "description": "Lines still pending",
+          "when": "default",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__select_applicable_pricing_scen"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 10 - Adjudicate",
+      "level": "line"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__adjudicate_claim": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__adjudicate_claim",
+      "label": "Adjudicate the claim",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "common",
+      "description": "Adjudicate the claim after all CLH27 service line pricing or denial handling is complete.",
+      "inputs": [
+        {
+          "name": "completed_clh27_line_dispositions",
+          "description": "completed CLH27 line dispositions",
+          "source_path": "clh27_worklist.line_disposition_status",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "claim_adjudicate",
+        "description": "Adjudicate only after every in-scope CLH27 worklist line has been handled.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__resolve_clh27"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 10 - Adjudicate",
+      "level": "claim"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__resolve_clh27": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__resolve_clh27",
+      "label": "Resolve CLH27",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "common",
+      "description": "Resolve the CLH27 hold after adjudication.",
+      "inputs": [
+        {
+          "name": "clh27_hold_status",
+          "description": "CLH27 hold status",
+          "source_path": "claim_holds.clh27",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "claim_code_resolve",
+        "description": "Resolve CLH27 after the NDC pricing or denial work is complete.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__continue_other_claim_codes"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 11 - Resolve CLH27",
+      "level": "claim"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__resolve_clh27_after_missing_nd": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__resolve_clh27_after_missing_nd",
+      "label": "Resolve CLH27 after MOC missing-NDC denial",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "regional",
+      "description": "Resolve CLH27 after allowing the MOC claim to deny with CED14 at the claim level for missing NDC.",
+      "inputs": [
+        {
+          "name": "clh27_hold_status_and_claim_level_ced14_denial_status",
+          "description": "CLH27 hold status and claim-level CED14 denial status",
+          "source_path": "claim_holds_and_claim_adjudication_details.clh27_and_ced14",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "claim_code_resolve",
+        "description": "Resolve CLH27 only after the missing-NDC CED14 denial path has been applied.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__continue_other_claim_codes"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 7 - Locate the NDC",
+      "level": "claim"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__continue_other_claim_codes": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__continue_other_claim_codes",
+      "label": "Continue working other assigned claim codes",
+      "type": "action",
+      "scope": "in_scope",
+      "market_scope": "common",
+      "description": "Continue working any other claim codes assigned to the processor, following the applicable DLPs.",
+      "inputs": [
+        {
+          "name": "other_assigned_claim_codes",
+          "description": "other assigned claim codes",
+          "source_path": "claim_holds_and_edits.remaining_claim_codes",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "claim_code_work_queue",
+        "description": "After CLH27 is resolved, continue with any other assigned claim codes before accepting the claim.",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||task_to_price_a_claim_using_the_c3e6c1__accept_claim"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 12 - Continue working other claim codes",
+      "level": "claim"
+    },
+    "all||task_to_price_a_claim_using_the_c3e6c1__accept_claim": {
+      "id": "all||task_to_price_a_claim_using_the_c3e6c1__accept_claim",
+      "label": "Accept the claim",
+      "type": "end",
+      "scope": "in_scope",
+      "market_scope": "common",
+      "description": "Accept the claim after CLH27 is resolved and other assigned claim codes have been worked.",
+      "inputs": [
+        {
+          "name": "claim_readiness_for_acceptance",
+          "description": "claim readiness for acceptance",
+          "source_path": "claim_adjudication_details.claim_status_and_remaining_holds",
+          "type": "str"
+        }
+      ],
+      "function": {
+        "name": "",
+        "description": "",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [],
+      "hyperlinks": [],
+      "embedded_hyperlinks": [],
+      "resolution": "rule",
+      "from_step": "Step 13 - Accept",
+      "level": "claim"
+    },
+    "clh27__handoff_gen_normal_adjudication_with": {
+      "id": "clh27__handoff_gen_normal_adjudication_with",
+      "label": "Handoff: normal adjudication with CED14 denial",
+      "type": "end",
+      "scope": "in_scope",
+      "market_scope": "common",
+      "description": "normal adjudication with CED14 denial",
+      "inputs": [],
+      "function": {
+        "name": "",
+        "description": "",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [],
+      "hyperlinks": [],
+      "embedded_hyperlinks": []
+    },
+    "clh27__start": {
+      "id": "clh27__start",
+      "label": "Start CLH27",
+      "type": "start",
+      "scope": "in_scope",
+      "market_scope": "common",
+      "description": "Entry point for CLH27.",
+      "inputs": [],
+      "function": {
+        "name": "",
+        "description": "",
+        "language": "python",
+        "expression": "",
+        "return_type": ""
+      },
+      "branches": [
+        {
+          "output": "",
+          "description": "",
+          "when": "",
+          "next": "all||preamble_preamble_pre_checks_d77015__start_preamble_pre_checks"
+        }
+      ],
+      "hyperlinks": [],
+      "embedded_hyperlinks": []
+    }
+  }
+}

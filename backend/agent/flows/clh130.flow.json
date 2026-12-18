@@ -1,0 +1,187 @@
+{
+  "urn": "0004",
+  "dlp_id": "DIN-01-100-130",
+  "dlp_name": "COB Hold Resolution [CLH130]",
+  "title": "Coordination of Benefits Hold Resolution [CLH130]",
+  "current_version": "1.0",
+  "status": "Active",
+  "reviewer": "Mehul Kamath",
+  "effective_date": "2026-02-01",
+  "created_date": "2025-10-15",
+  "region": "All Markets",
+  "lob": "Multi (Commercial, Medicare, Medicaid)",
+  "data_model_ref": "CLH130_Data_Model.html",
+  "source_doc_ref": "CLH130_COB_Hold_Resolution.pdf",
+  "preexisted_in_kb": true,
+  "has_multiple_versions": false,
+
+  "versions": [
+    {
+      "version": "1.0",
+      "effective_date": "2026-02-01",
+      "policy_status": "Active",
+      "preview_link": "#",
+      "reviewer_comments": "Initial publication. Covers COB-verified pass-through, Medicare-primary COB routing, pending member response, and denial for unresolvable COB situations.",
+      "selected_for_compare": true,
+      "total_nodes": 11
+    }
+  ],
+
+  "summary": {
+    "total_rules": 11,
+    "accepted": 11,
+    "edited": 0,
+    "rejected": 0,
+    "action_nodes": 5,
+    "decision_nodes": 2
+  },
+
+  "audit_trail": [
+    {
+      "ts": "2025-10-15T09:00:00Z",
+      "user": "system",
+      "action": "Created",
+      "comment": "Initial parse of DIN 01-100-130 v1.0."
+    },
+    {
+      "ts": "2026-02-01T10:00:00Z",
+      "user": "Mehul Kamath",
+      "action": "Saved to KB",
+      "comment": "v1.0 marked Active."
+    }
+  ],
+
+  "nodes": [
+    {
+      "id": "start",
+      "type": "start",
+      "label": "Receive CLH130 hold claim",
+      "description": "Claim arrives with CLH130 hold — Coordination of Benefits verification required. Tapestry detected another insurer on the member's plan record or the claim's COB field was not resolved. The examiner must determine the COB status before adjudication.",
+      "x": 320, "y": 20,
+      "next": "decision_cob_status_check",
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "decision_cob_status_check",
+      "type": "decision",
+      "label": "What is the COB status on file?",
+      "description": "Check the member's Coordination of Benefits record in the Member Master system. Three outcomes: (1) COB-VFD — COB already verified, Plan is secondary; (2) COB-MED — Medicare is the primary payer; (3) Missing — no COB information on file.",
+      "x": 320, "y": 140,
+      "inputs": [
+        { "variable": "info_codes", "data_model_variable": "Claim.info_codes",  "data_model_source": "Tapestry — Claim header" },
+        { "variable": "member_id",  "data_model_variable": "Claim.member_id",   "data_model_source": "Tapestry — Member Master" }
+      ],
+      "validation": "'Verified' if 'COB-VFD' in info_codes else ('Medicare Primary' if 'COB-MED' in info_codes else 'Missing')",
+      "outputs": [
+        { "condition": "Verified",          "target_node": "action_process_innetwork",    "label": "COB Verified — Plan Secondary" },
+        { "condition": "Medicare Primary",  "target_node": "action_route_cob_medicare",   "label": "Medicare Primary Payer"       },
+        { "condition": "Missing",           "target_node": "decision_member_contact_check","label": "COB Info Missing"            }
+      ],
+      "rule_ref": "DLP §4 — COB Status Lookup",
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "action_process_innetwork",
+      "type": "action",
+      "label": "Process Claim — COB Verified",
+      "description": "COB is on file and verified. Plan is the secondary payer. Coordinate benefits per the COB calculation rule: apply primary payer's EOB amounts, calculate Plan's secondary liability, and adjudicate the residual amount. Remove CLH130 hold.",
+      "x": 80, "y": 280,
+      "action": { "tool": "link_claim", "args": { "reason": "COB verified — Plan secondary liability calculated, proceed to adjudication" } },
+      "next": "end_linked_cob_verified",
+      "rule_ref": "DLP §5 — Secondary Payer Adjudication",
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "end_linked_cob_verified",
+      "type": "end",
+      "label": "Claim Linked — COB Verified",
+      "description": "CLH130 hold cleared. COB verified, Plan's secondary liability adjudicated. Claim proceeds to payment.",
+      "x": 80, "y": 380,
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "action_route_cob_medicare",
+      "type": "action",
+      "label": "Route — Medicare COB Coordination",
+      "description": "Medicare is the primary payer. Route to the Medicare COB specialist team for crossover claim processing. The team will obtain the Medicare Summary Notice (MSN), apply the Medicare-allowed amounts, and calculate Plan's supplemental payment. Standard turnaround: 10 business days.",
+      "x": 320, "y": 280,
+      "action": { "tool": "route_claim", "args": { "queue": "MEDICARE_COB_TEAM", "reason": "Medicare primary payer — crossover claim processing required" } },
+      "next": "end_routed_cob_medicare",
+      "rule_ref": "DLP §6 — Medicare COB",
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "end_routed_cob_medicare",
+      "type": "end",
+      "label": "Routed — Medicare COB Team",
+      "description": "Claim routed to Medicare COB specialist. Crossover adjudication pending.",
+      "x": 320, "y": 380,
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "decision_member_contact_check",
+      "type": "decision",
+      "label": "Is member contactable for COB update?",
+      "description": "COB information is missing. Check whether a valid contact record exists for the member to request COB information. Members with MEM-NO-COB prefix or no contact info on file cannot be reached; all others can be pended for member response.",
+      "x": 560, "y": 280,
+      "inputs": [
+        { "variable": "member_id", "data_model_variable": "Claim.member_id", "data_model_source": "Tapestry — Member Master" }
+      ],
+      "validation": "'Yes' if member_id and 'MEM-NO-COB' not in str(member_id) else 'No'",
+      "outputs": [
+        { "condition": "Yes", "target_node": "action_pend_member_response", "label": "Yes — Can Contact Member" },
+        { "condition": "No",  "target_node": "action_deny_no_cob",          "label": "No — Cannot Reach Member" }
+      ],
+      "rule_ref": "DLP §7 — Member COB Request",
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "action_pend_member_response",
+      "type": "action",
+      "label": "Pend — Member COB Response",
+      "description": "Send a COB information request letter to the member. Place the claim in a 30-day pending status awaiting the member's response. If no response within 30 days, automatically route to the examiner for secondary-source COB lookup (employer group HR, prior EOB data).",
+      "x": 440, "y": 400,
+      "action": { "tool": "route_claim", "args": { "queue": "PENDING_MEMBER_COB", "reason": "COB info missing — pend 30 days for member response" } },
+      "next": "end_pending_cob_response",
+      "rule_ref": "DLP §7 — Member COB Request",
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "end_pending_cob_response",
+      "type": "end",
+      "label": "Pending — Member COB Response",
+      "description": "Claim pended. COB information request sent to member; 30-day response window active.",
+      "x": 440, "y": 500,
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "action_deny_no_cob",
+      "type": "action",
+      "label": "Deny — COB Unresolvable (CLH130)",
+      "description": "COB information is missing and member cannot be contacted. Per DLP §8, the claim is denied with code CLH130. The provider is notified to obtain COB information from the member and resubmit. Denial is subject to appeal within 180 days.",
+      "x": 680, "y": 400,
+      "action": { "tool": "apply_denial", "args": { "denial_code": "CLH130", "reason": "Coordination of Benefits information missing and member uncontactable" } },
+      "next": "end_denied_no_cob",
+      "rule_ref": "DLP §8 — COB Denial",
+      "review_state": "accepted"
+    },
+
+    {
+      "id": "end_denied_no_cob",
+      "type": "end",
+      "label": "Claim Denied — CLH130",
+      "description": "Hold resolved via denial. COB unresolvable; claim denied with code CLH130.",
+      "x": 680, "y": 500,
+      "review_state": "accepted"
+    }
+  ]
+}
